@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Fusefall</title>
+<meta name="description" content="Drop numbered tiles into columns. Matching neighbours fuse and double. Chain combos, don't overflow.">
+<meta name="theme-color" content="#120f24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fusefall">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:linear-gradient(#120f24,#241a45) fixed;color:#f1edff;overflow:hidden;overscroll-behavior:none;font:15px/1.3 -apple-system,system-ui,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none}
+#root{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 44px) 12px calc(env(safe-area-inset-bottom) + 12px)}
+#top{display:flex;width:100%;max-width:440px;gap:8px;align-items:stretch}
+.st{flex:1;background:rgba(255,255,255,.07);border-radius:14px;padding:6px 10px;text-align:center}.st small{display:block;font-size:10px;letter-spacing:1px;opacity:.6;font-weight:700}.st b{font-size:22px}
+#next{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0 6px;font-size:13px;opacity:.9;min-height:46px}
+#stage{flex:1;width:100%;display:flex;align-items:center;justify-content:center;min-height:0}
+canvas{touch-action:none;display:block}
+#bar{display:flex;gap:8px;width:100%;max-width:440px;margin-top:8px}
+button{font:800 15px -apple-system,system-ui,sans-serif;color:#f1edff;border:0;border-radius:12px;padding:12px;background:rgba(255,255,255,.1);cursor:pointer;flex:1}
+button:active{transform:scale(.96)}button:disabled{opacity:.35}button.on{background:#ff5a8a}
+.go{background:linear-gradient(#ffcf5a,#ff9f3d);color:#2a1700}
+.ov{position:fixed;inset:0;background:rgba(10,8,24,.9);display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;z-index:5;gap:6px}
+.ov.show{display:flex}.ov button{width:100%;max-width:320px;flex:none;padding:15px;font-size:17px}
+h1{font-size:46px;margin:0;letter-spacing:2px;background:linear-gradient(90deg,#ffcf5a,#ff5a8a,#9b7bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.muted{opacity:.7;text-align:center;max-width:340px}
+.big{font-size:56px;font-weight:900}
+</style>
+</head>
+<body>
+<div id="root">
+  <div id="top"><div class="st"><small>SCORE</small><b id="score">0</b></div><div class="st"><small>BEST</small><b id="best">0</b></div><div class="st"><small>TOP TILE</small><b id="maxv">2</b></div></div>
+  <div id="next"></div>
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <div id="bar"><button id="menuBtn">☰</button><button id="smashBtn">🔨 Smash 1</button><button id="undoBtn">↶ Undo 1</button></div>
+</div>
+<div class="ov" id="title">
+  <h1>FUSEFALL</h1>
+  <p class="muted">Tap a column to drop the next tile. Matching neighbours fuse and double, and fusing three at once quadruples. Chain fusions for combo points. Don't let the columns overflow.</p>
+  <button class="go" id="play">Play</button>
+  <button id="cont" style="display:none">Continue</button>
+  <p class="muted" id="rec"></p>
+</div>
+<div class="ov" id="over">
+  <div class="muted">No room left</div>
+  <div class="big" id="fin">0</div>
+  <p class="muted" id="finS"></p>
+  <button class="go" id="again">Play again</button>
+  <button id="share">Copy score</button>
+  <button id="home">Title</button>
+</div>
+<script src="game.js"></script>
+<script src="/nav.js" data-mode="float" defer></script>
+</body>
+</html>
