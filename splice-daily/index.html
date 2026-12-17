@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Splice</title>
+<meta name="description" content="A daily word puzzle: splice two-letter pieces back into four six-letter words.">
+<meta name="theme-color" content="#141729">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Splice">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  :root { --bg1:#141729; --bg2:#2a1f48; --tile:rgba(255,255,255,.10); --sel:#fa738c; --hint:#ffd14d; --card:rgba(255,255,255,.07);
+    --c0:#4dbf73; --c1:#f5bd33; --c2:#408cf2; --c3:#9e66e6; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; min-height:100%; background:linear-gradient(var(--bg1),var(--bg2)) fixed; color:#fff;
+    font:16px/1.35 -apple-system, system-ui, "Segoe UI", sans-serif; -webkit-user-select:none; user-select:none; }
+  main { max-width:520px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 20px); }
+  h1 { font-size:34px; margin:6px 0 2px; letter-spacing:.5px }
+  .sub { opacity:.7; margin:0 0 18px }
+  .card { background:var(--card); border-radius:18px; padding:16px; margin:12px 0 }
+  button { font:600 17px -apple-system,system-ui,sans-serif; color:#fff; border:0; border-radius:999px; padding:13px 18px;
+    background:rgba(255,255,255,.12); width:100%; cursor:pointer; transition:transform .12s }
+  button:active { transform:scale(.96) }
+  button.primary { background:var(--sel) }
+  button:disabled { opacity:.35 }
+  .row { display:flex; gap:10px }
+  .top { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px }
+  .back { width:auto; padding:8px 14px; font-size:15px }
+  .lives { font-size:20px; letter-spacing:2px }
+  .solved { display:flex; flex-direction:column; gap:8px; margin:10px 0 }
+  .word { border-radius:14px; padding:12px; text-align:center; font:800 24px ui-rounded, system-ui; letter-spacing:4px; color:#111 }
+  .preview { height:56px; display:flex; align-items:center; justify-content:center; font:800 30px ui-rounded,system-ui; letter-spacing:5px;
+    border-radius:14px; background:rgba(255,255,255,.05); margin:10px 0 }
+  .preview.shake { animation:shake .45s }
+  @keyframes shake { 20%,60%{transform:translateX(-9px)} 40%,80%{transform:translateX(9px)} }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:12px 0 16px }
+  .tile { aspect-ratio:1.15; border-radius:16px; background:var(--tile); display:flex; align-items:center; justify-content:center;
+    font:800 26px ui-rounded,system-ui; letter-spacing:2px; transition:transform .12s, background .15s; border:2px solid transparent }
+  .tile.sel { background:var(--sel); transform:scale(.94) }
+  .tile.hint { border-color:var(--hint); box-shadow:0 0 14px rgba(255,209,77,.45) }
+  .tile.used { visibility:hidden }
+  .toast { position:fixed; left:50%; top:calc(env(safe-area-inset-top) + 64px); transform:translateX(-50%); background:#000c;
+    padding:10px 16px; border-radius:999px; font-weight:600; opacity:0; transition:opacity .2s; pointer-events:none; max-width:90vw; text-align:center }
+  .toast.on { opacity:1 }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); text-align:center; gap:6px }
+  .stats b { display:block; font-size:26px }
+  .stats span { font-size:12px; opacity:.7 }
+  .bar { display:flex; align-items:center; gap:8px; margin:5px 0; font-size:14px }
+  .bar div { background:var(--c0); border-radius:6px; padding:2px 8px; min-width:24px; text-align:right; font-weight:700; color:#111 }
+  pre.share { background:rgba(0,0,0,.25); padding:12px; border-radius:12px; font-size:20px; white-space:pre-wrap; text-align:center }
+  .muted { opacity:.65; font-size:14px }
+  .hidden { display:none }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+// ---------- Deterministic daily puzzle (same as the iOS app) ----------
+const M64 = (1n << 64n) - 1n;
+function splitmix(seed) {
+  let s = seed & M64;
+  const next = () => {
+    s = (s + 0x9E3779B97F4A7C15n) & M64;
+    let z = s;
+    z = ((z ^ (z >> 30n)) * 0xBF58476D1CE4E5B9n) & M64;
+    z = ((z ^ (z >> 27n)) * 0x94D049BB133111EBn) & M64;
+    return z ^ (z >> 31n);
+  };
+  return { next, below: (n) => Number(next() % BigInt(n)) };
+}
+function dayIndex(d = new Date()) {
+  const a = new Date(2026, 0, 1), b = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((b - a) / 86400000);
+}
+const TARGETS = "ACTION ACTIVE ADVICE AFFORD AGENCY ALMOST AMOUNT ANCHOR ANIMAL ANSWER ANYONE APPEAR ARCADE ARCTIC ARRIVE ARTIST ASLEEP ATTACH ATTEND AUTUMN AVENUE BAKERY BALLET BAMBOO BANANA BANNER BARREL BASKET BATTLE BEAUTY BECOME BEETLE BEHALF BETTER BEYOND BISHOP BORDER BOTTLE BOTTOM BOUNCE BRANCH BREATH BREEZE BRIDGE BRIGHT BROKEN BRONZE BUBBLE BUCKET BUDGET BUNDLE BUTTER BUTTON CACTUS CAMERA CANDLE CANVAS CANYON CARBON CAREER CARPET CARROT CASTLE CATTLE CELLAR CEMENT CENTER CEREAL CHANCE CHANGE CHAPEL CHARGE CHEESE CHERRY CHOICE CHOSEN CINEMA CIRCLE CIRCUS CLEVER CLIENT CLOSET COBALT COFFEE COLONY COLUMN COMBAT COMEDY COMMON COOKIE COPPER CORNER COTTON COUSIN COWBOY COYOTE CRADLE CRAYON CREDIT CRISIS CRUISE CUSTOM DAMAGE DANCER DANGER DEBATE DECADE DECIDE DEFEND DEGREE DESERT DESIGN DETAIL DEVICE DIALOG DINNER DIRECT DOCTOR DOLLAR DOMAIN DONKEY DOUBLE DRAGON DRAWER DRIVER DURING EASILY EATING EFFECT EFFORT ELEVEN EMPIRE ENERGY ENGINE ENOUGH ENTIRE ESCAPE EXPERT FABRIC FACTOR FAMILY FAMOUS FARMER FATHER FELLOW FIGURE FILTER FINGER FINISH FLAVOR FLIGHT FLOWER FOLDER FOREST FORGET FORMAT FOSSIL FROZEN FUTURE GADGET GALAXY GARAGE GARDEN GARLIC GENIUS GENTLE GINGER GLOBAL GOLDEN GROUND GROWTH GUITAR HAMMER HANDLE HARBOR HEALTH HEAVEN HELMET HIDDEN HOCKEY HOLLOW HONEST HUNGRY HUNTER ISLAND JACKET JIGSAW JOCKEY JUNGLE KETTLE KITTEN LADDER LAPTOP LATTER LAWYER LEADER LEAGUE LEGEND LENGTH LESSON LETTER LIQUID LITTER LIZARD LOCKET LOVELY MAGNET MARBLE MARGIN MARKET MATTER MEADOW MEMBER MEMORY MENTOR METHOD MIDDLE MINUTE MIRROR MOBILE MODERN MOMENT MONKEY MOTHER MOTION MUFFIN MUSCLE MUSEUM NAPKIN NARROW NATION NATURE NEARBY NEEDLE NEPHEW NOODLE NORMAL NOTICE NUMBER OBJECT OFFICE ORANGE ORIGIN OUTFIT OXYGEN OYSTER PADDLE PALACE PARADE PARENT PARROT PASTRY PEANUT PEBBLE PENCIL PEPPER PERIOD PERSON PICKLE PICNIC PILLOW PIRATE PLANET PLENTY POCKET POETRY POLICE POLISH POTATO POWDER PRAISE PRINCE PRISON PUDDLE PUPPET PURPLE PUZZLE RABBIT RACKET RADISH RAISIN RANDOM RATHER REASON RECENT RECIPE RECORD REMOTE RESCUE RESULT RETURN RIBBON RIDDLE ROCKET RUBBER SADDLE SAFETY SALMON SAMPLE SCHOOL SCREEN SCRIPT SEASON SECOND SECRET SELECT SENIOR SETTLE SHADOW SHOWER SILVER SIMPLE SINGER SISTER SKETCH SLEEVE SLIDER SMOOTH SOCCER SOCKET SPIDER SPIRIT SPLASH SPRING SQUARE STABLE STATUE STREAM STREET STRIKE STRING STRONG STUDIO SUMMER SUMMIT SUNSET SUPPER SUPPLY SWITCH SYMBOL SYSTEM TABLET TALENT TARGET TEACUP TEMPLE TENNIS THEORY THIRST THREAD TICKET TIMBER TOMATO TONGUE TRAVEL TREATY TUNNEL TURKEY TURTLE TWELVE UNIQUE UPDATE VALLEY VELVET VESSEL VIOLIN VISION VOLUME VOYAGE WAFFLE WALNUT WALRUS WANDER WARMTH WEALTH WINDOW WINNER WINTER WIZARD WONDER WOODEN WRITER YELLOW ZIPPER ZOMBIE".split(" ");
+const EXTRAS = "ACROSS ADDING AGREED ALWAYS ANNUAL ANTLER ASKING BASICS BEHIND BELONG BOUGHT CANTER CAUGHT CHOOSE CLOSED CLOSER CREATE DEALER DECENT DRIVEN EITHER ENDING ENLIST EXPECT FAIRLY FOLLOW FRIEND GATHER HEARTS INLETS INSIDE INTEND LATEST LIKELY LISTEN LIVING LOCATE LOSING MAKING MASTER MOSTLY MOVING NEARLY OPTION PALEST PASTEL PERMIT PETALS PLATES PLAYER PRETTY PUBLIC RANGED REGARD RELATE REMAIN RENTAL REPAIR REPORT RESORT REVIEW ROSTER SAILOR SAYING SEARCH SEEING SENSOR SHOULD SIGNAL SILENT SKATER SNORES SPEECH SPRAIN SPREAD STAPLE STERNA STREAK STRESS STRIPE SUDDEN SURELY TAKERS TAKING TAMERS TAMPER TENDER THANKS THIRTY THOUGH TINSEL TOWARD UNLESS USEFUL VERSUS WALKED WEEKLY WITHIN WORTHY".split(" ");
+const ALL = new Set([...TARGETS, ...EXTRAS]);
+const pairs = (w) => [w.slice(0, 2), w.slice(2, 4), w.slice(4, 6)];
+
+function makePuzzle(seed, number) {
+  const rng = splitmix(seed);
+  const pool = TARGETS.slice(), words = [];
+  while (words.length < 4) words.push(pool.splice(rng.below(pool.length), 1)[0]);
+  const pieces = words.flatMap(pairs);
+  for (let i = pieces.length - 1; i > 0; i--) { const j = rng.below(i + 1); [pieces[i], pieces[j]] = [pieces[j], pieces[i]]; }
+  return { number, words, frags: pieces };
+}
+const dailyPuzzle = (day) => makePuzzle((BigInt.asUintN(64, BigInt(day)) * 0x2545F4914F6CDD1Dn + 0x5EED5EEDn) & M64, day + 1);
+const practicePuzzle = () => makePuzzle(BigInt(Math.floor(Math.random() * 2 ** 32)) << 20n ^ BigInt(Date.now()), 0);
+
+// ---------- Storage ----------
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let stats = load("splice.stats", { played: 0, wins: 0, cur: 0, max: 0, lastWon: null, lastFinished: null, dist: [0, 0, 0, 0] });
+let wallet = load("splice.hints", { balance: 3, freeDay: -1 });
+const liveStreak = () => stats.lastWon != null && dayIndex() - stats.lastWon <= 1 ? stats.cur : 0;
+const hintsAvailable = () => wallet.balance + (wallet.freeDay !== dayIndex() ? 1 : 0);
+function spendHint() {
+  if (wallet.freeDay !== dayIndex()) wallet.freeDay = dayIndex();
+  else if (wallet.balance > 0) wallet.balance--;
+  else return false;
+  save("splice.hints", wallet); return true;
+}
+function record(day, won, mistakes) {
+  if (stats.lastFinished === day) return;
+  stats.played++; stats.lastFinished = day;
+  if (won) { stats.wins++; stats.cur = stats.lastWon === day - 1 ? stats.cur + 1 : 1; stats.max = Math.max(stats.max, stats.cur); stats.lastWon = day; stats.dist[Math.min(3, mistakes)]++; }
+  else stats.cur = 0;
+  save("splice.stats", stats);
+}
+
+// ---------- Game ----------
+const COLORS = ["var(--c0)", "var(--c1)", "var(--c2)", "var(--c3)"], EMOJI = ["🟩", "🟨", "🟦", "🟪"];
+let g = null;
+function newGame(daily) {
+  const day = dayIndex(), p = daily ? dailyPuzzle(day) : practicePuzzle();
+  g = { p, day: daily ? day : null, order: p.frags.map((_, i) => i), solved: [], used: [], sel: [], mistakes: 0, attempts: [], hints: {}, hintsUsed: 0, status: "playing" };
+  if (daily) { const s = load("splice.daily." + day, null); if (s) Object.assign(g, s, { p, sel: [] }); }
+}
+function persist() { if (g.day != null) { const { p, sel, ...rest } = g; save("splice.daily." + g.day, rest); } }
+const unsolved = () => g.p.words.filter((w) => !g.solved.includes(w));
+function hinted() {
+  const res = new Set();
+  for (const [w, n] of Object.entries(g.hints)) {
+    if (g.solved.includes(w)) continue;
+    for (const piece of pairs(w).slice(0, n)) {
+      const f = g.order.find((i) => !res.has(i) && !g.used.includes(i) && g.p.frags[i] === piece);
+      if (f != null) res.add(f);
+    }
+  }
+  return res;
+}
+function tap(i) {
+  if (g.status !== "playing" || g.used.includes(i)) return;
+  const k = g.sel.indexOf(i);
+  if (k >= 0) g.sel.splice(k, 1); else g.sel.push(i);
+  if (navigator.vibrate) navigator.vibrate(8);
+  if (g.sel.length === 3) evaluate(); else render();
+}
+function evaluate() {
+  const word = g.sel.map((i) => g.p.frags[i]).join("");
+  let shake = false;
+  if (g.p.words.includes(word) && !g.solved.includes(word)) {
+    g.attempts.push(g.solved.length); g.solved.push(word); g.used.push(...g.sel);
+    if (g.solved.length === 4) finish(true); else toast(["Spliced!", "Nice!", "Clean cut!"][g.solved.length % 3]);
+  } else if (g.solved.includes(word)) toast("Already spliced");
+  else if (ALL.has(word)) { g.attempts.push("real"); toast(`${word} is real, but not today's. No penalty.`); }
+  else {
+    g.attempts.push("miss"); g.mistakes++; shake = true;
+    if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+    if (g.mistakes >= 4) finish(false); else toast(`Not a match · ${4 - g.mistakes} left`);
+  }
+  g.sel = []; persist(); render();
+  if (shake) { const el = document.querySelector(".preview"); if (el) { el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); } }
+}
+function finish(won) {
+  g.status = won ? "won" : "lost";
+  if (!won) { for (const w of unsolved()) g.solved.push(w); g.used = g.order.slice(); }
+  if (g.day != null) record(g.day, won, g.mistakes);
+}
+function hint() {
+  if (g.status !== "playing") return;
+  const c = unsolved().filter((w) => (g.hints[w] || 0) < 2);
+  if (!c.length) return toast("Nothing left to hint");
+  if (!spendHint()) return toast("No hints left. Come back tomorrow for a free one.");
+  const w = c.reduce((a, b) => ((g.hints[a] || 0) <= (g.hints[b] || 0) ? a : b));
+  g.hints[w] = (g.hints[w] || 0) + 1; g.hintsUsed++; persist(); render();
+}
+function shuffle() {
+  const free = g.order.filter((i) => !g.used.includes(i));
+  for (let i = free.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [free[i], free[j]] = [free[j], free[i]]; }
+  g.order = g.order.filter((i) => g.used.includes(i)).concat(free); render();
+}
+function shareText() {
+  const title = g.day == null ? "Splice (practice)" : `Splice #${g.p.number}`;
+  const res = g.status === "won" ? `${g.mistakes}/4 misses` : "X/4";
+  const grid = g.attempts.map((a) => (a === "real" ? "⬜" : a === "miss" ? "🟥" : EMOJI[a % 4])).join("");
+  const extras = [];
+  if (g.hintsUsed) extras.push(`💡×${g.hintsUsed}`);
+  if (g.day != null && liveStreak() > 0) extras.push(`🔥${liveStreak()}`);
+  return [`${title} 🧬 ${res}`, grid, extras.join("  ")].filter(Boolean).join("\n");
+}
+async function share() {
+  const t = shareText();
+  try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast("Copied to clipboard"); } } catch {}
+}
+
+// ---------- UI ----------
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 1900);
+}
+const $app = document.getElementById("app");
+let screen = "home";
+function go(s, daily) { screen = s; if (s === "game") newGame(daily); render(); window.scrollTo(0, 0); }
+
+function statsCard() {
+  const max = Math.max(1, ...stats.dist);
+  return `<div class="card"><div class="stats">
+    <div><b>${stats.played}</b><span>Played</span></div>
+    <div><b>${stats.played ? Math.round(stats.wins / stats.played * 100) : 0}</b><span>Win %</span></div>
+    <div><b>${liveStreak()}</b><span>Streak</span></div>
+    <div><b>${stats.max}</b><span>Best</span></div></div>
+    <p class="muted" style="margin:14px 0 4px">Misses per win</p>
+    ${stats.dist.map((n, i) => `<div class="bar"><span>${i}</span><div style="width:${12 + 80 * n / max}%">${n}</div></div>`).join("")}</div>`;
+}
+function render() {
+  if (screen === "home") {
+    const day = dayIndex(), s = load("splice.daily." + day, null);
+    const done = s && s.status !== "playing";
+    $app.innerHTML = `<h1>Splice 🧬</h1><p class="sub">Puzzle #${day + 1} · four words, twelve pieces</p>
+      <button class="primary" onclick="go('game',true)">${done ? "See today's result" : s ? "Continue today's puzzle" : "Play today's puzzle"}</button>
+      <div style="height:10px"></div><button onclick="go('game',false)">Practice (endless)</button>
+      ${statsCard()}
+      <div class="card"><b>How to play</b><p class="muted">Four six-letter words were cut into two-letter pieces. Tap three pieces in order to splice a word back together.
+      A wrong splice costs a life (you have 4). Spelling a real word that isn't one of today's is free. Hints light up the next piece of a hidden word:
+      one free hint a day, plus 3 to start. You have <b>${hintsAvailable()}</b> now.</p></div>
+      <p class="muted" style="text-align:center">New puzzle at midnight. Same puzzle as the iPhone app.</p>`;
+    return;
+  }
+  const h = hinted();
+  const solvedRows = g.solved.map((w, k) => `<div class="word" style="background:${g.status === "lost" && k >= g.attempts.filter((a) => typeof a === "number").length ? "#8a8fa3" : COLORS[k % 4]}">${w}</div>`).join("");
+  const tiles = g.order.filter((i) => !g.used.includes(i)).map((i) =>
+    `<div class="tile ${g.sel.includes(i) ? "sel" : ""} ${h.has(i) ? "hint" : ""}" onclick="tap(${i})">${g.p.frags[i]}</div>`).join("");
+  const over = g.status !== "playing";
+  $app.innerHTML = `<div class="top"><button class="back" onclick="go('home')">‹ Home</button>
+      <b>${g.day == null ? "Practice" : "Splice #" + g.p.number}</b>
+      <span class="lives">${"❤️".repeat(4 - g.mistakes)}${"🖤".repeat(g.mistakes)}</span></div>
+    <div class="solved">${solvedRows}</div>
+    ${over ? `<div class="card" style="text-align:center"><h2 style="margin:4px 0">${g.status === "won" ? "Solved! 🎉" : "Out of lives"}</h2>
+        <pre class="share">${shareText()}</pre>
+        <div class="row"><button class="primary" onclick="share()">Share</button><button onclick="go('game',false)">Practice</button></div></div>
+        ${g.day != null ? statsCard() : ""}`
+      : `<div class="preview">${g.sel.map((i) => g.p.frags[i]).join("") || '<span class="muted" style="letter-spacing:0;font-size:15px;font-weight:500">Tap three pieces</span>'}</div>
+    <div class="grid">${tiles}</div>
+    <div class="row"><button onclick="shuffle()">Shuffle</button><button onclick="g.sel=[];render()" ${g.sel.length ? "" : "disabled"}>Clear</button>
+      <button onclick="hint()">💡 ${hintsAvailable()}</button></div>`}`;
+}
+render();
+</script>
+</body>
+</html>
