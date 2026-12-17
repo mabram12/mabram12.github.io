@@ -61,7 +61,7 @@ function person() {
       <div class="progress" style="margin-top:8px"><div class="${s > p.budget ? "over" : ""}" style="width:${Math.min(100, (s / p.budget) * 100)}%"></div></div><div class="small" style="margin-top:6px">${s > p.budget ? `${K.money(s - p.budget)} over budget` : `${K.money(p.budget - s)} left`}</div></div>` : ""}
     <div class="sec">Dates</div><div class="list">${ev.map((e) => `<div class="item"><div class="grow"><b>${e.bday ? "🎂" : "🗓"} ${K.esc(evTitle(e))}</b><span class="small">${K.fmtDate(e.date, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</span></div><span class="cd">${countdown(K.diffDays(K.day(), e.date))}</span></div>`).join("") || `<div class="item sub">No dates yet.</div>`}
       <div class="item" style="color:var(--acc);font-weight:600" onclick="addOccasion('${p.id}')">＋ Add an occasion</div></div>
-    <button class="wide" style="margin-top:10px" onclick="editIdea(null,'${p.id}')">💡 Add a gift idea</button>
+    <div class="grid2" style="margin-top:10px"><button onclick="editIdea(null,'${p.id}')">💡 Add an idea</button><button class="gray" onclick="finder('${p.id}')">✨ Find ideas</button></div>
     ${group("idea", "Ideas")}${group("purchased", "Bought")}${group("given", "Given")}
     ${p.interests || p.sizes || p.notes ? `<div class="sec">About ${K.esc(p.name)}</div><div class="card">${p.interests ? `<div><span class="small">Interests</span><div>${K.esc(p.interests)}</div></div>` : ""}${p.sizes ? `<div style="margin-top:8px"><span class="small">Sizes</span><div>${K.esc(p.sizes)}</div></div>` : ""}${p.notes ? `<div style="margin-top:8px"><span class="small">Notes</span><div style="white-space:pre-wrap">${K.esc(p.notes)}</div></div>` : ""}</div>` : ""}
     <div style="height:20px"></div>`;
@@ -92,6 +92,56 @@ function addOccasion(pid) {
 }
 function advance(id) { const i = ideas.find((x) => x.id === id), nx = { idea: "purchased", purchased: "given", given: "idea" }[i.status]; setStatus(i, nx); save(); render(); K.buzz(); K.toast(`${STATUS[nx][1]} ${STATUS[nx][0]}`); }
 function setStatus(i, st) { i.status = st; if (st === "idea") { i.bought = null; i.given = null; } else if (st === "purchased") { i.bought ||= Date.now(); i.given = null; } else i.given ||= Date.now(); }
+// ---------- Idea finder: interests + budget -> suggestions you can save ----------
+const TAGS = { coffee: "☕️ Coffee", cooking: "🍳 Cooking", baking: "🧁 Baking", gaming: "🎮 Gaming", reading: "📚 Reading", music: "🎵 Music", fitness: "💪 Fitness", outdoors: "🏕️ Outdoors",
+  travel: "✈️ Travel", art: "🎨 Art", tech: "🔌 Tech", garden: "🌱 Garden", wellness: "🧘 Wellness", fashion: "👗 Style", pets: "🐶 Pets", kids: "🧸 Kids", drinks: "🍷 Drinks", sport: "⚽️ Sport", photo: "📷 Photos", movies: "🎬 Movies", home: "🏠 Home", puzzles: "🧩 Puzzles" };
+const BANK = [["Pour-over coffee kit", 30, "coffee"], ["Bag of single-origin beans from a local roaster", 15, "coffee"], ["Insulated travel mug", 25, "coffee travel"], ["Milk frother", 20, "coffee"], ["Coffee subscription (3 months)", 45, "coffee"],
+  ["Cast-iron skillet", 35, "cooking"], ["Chef's knife", 60, "cooking"], ["Spice collection", 30, "cooking"], ["Cookbook from a favourite cuisine", 25, "cooking reading"], ["Cooking class voucher", 70, "cooking"], ["Pasta maker", 45, "cooking"],
+  ["Stand mixer attachment", 40, "baking"], ["Proper baking tins set", 30, "baking"], ["Sourdough starter kit", 20, "baking"], ["Personalised apron", 20, "baking cooking"],
+  ["Gift card for their console's store", 25, "gaming"], ["Retro mini console", 60, "gaming"], ["Gaming headset", 50, "gaming tech"], ["Controller charging dock", 20, "gaming"], ["Co-op board game", 35, "gaming puzzles"],
+  ["E-reader", 100, "reading tech"], ["Book by their favourite author, signed if possible", 25, "reading"], ["Personalised bookplate stamp", 20, "reading"], ["Reading light", 15, "reading"], ["Book subscription box", 40, "reading"],
+  ["Concert tickets", 80, "music"], ["Vinyl of a favourite album", 30, "music"], ["Bluetooth speaker", 50, "music tech"], ["Good earbuds", 70, "music tech fitness"], ["Beginner ukulele", 40, "music"],
+  ["Smart water bottle", 25, "fitness"], ["Foam roller", 20, "fitness wellness"], ["Class pass voucher", 50, "fitness"], ["Running belt", 15, "fitness sport"], ["Resistance bands set", 20, "fitness"],
+  ["Head torch", 25, "outdoors"], ["Packable rain jacket", 60, "outdoors travel"], ["National park guidebook", 20, "outdoors reading travel"], ["Camping hammock", 35, "outdoors"], ["Multi-tool", 40, "outdoors home"],
+  ["Scratch-off world map", 20, "travel"], ["Packing cubes", 20, "travel"], ["Noise-cancelling headphones", 150, "travel tech music"], ["Universal travel adapter", 20, "travel tech"], ["Weekend away voucher", 150, "travel"],
+  ["Watercolour set", 30, "art"], ["Sketchbook and good pens", 25, "art"], ["Pottery class", 60, "art"], ["Paint-by-numbers kit", 25, "art puzzles"], ["Print from a local artist", 40, "art home"],
+  ["Wireless charging stand", 25, "tech"], ["Smart plug pack", 25, "tech home"], ["Phone tripod", 20, "tech photo"], ["Portable power bank", 30, "tech travel"], ["Tile/AirTag-style tracker", 30, "tech travel"],
+  ["Herb-growing kit", 20, "garden cooking"], ["Quality garden gloves and tools", 30, "garden"], ["Rare houseplant", 30, "garden home"], ["Bird feeder", 20, "garden"], ["Self-watering planter", 25, "garden home"],
+  ["Spa day voucher", 80, "wellness"], ["Weighted blanket", 60, "wellness home"], ["Scented candle set", 25, "wellness home"], ["Bath and body set", 25, "wellness"], ["Meditation app subscription", 50, "wellness tech"],
+  ["Cashmere-blend scarf", 40, "fashion"], ["Leather card wallet", 30, "fashion"], ["Jewellery with their initial", 45, "fashion"], ["Fun patterned socks bundle", 15, "fashion"], ["Sunglasses", 50, "fashion travel"],
+  ["Personalised pet portrait", 40, "pets art"], ["Puzzle feeder toy", 15, "pets"], ["Cosy pet bed", 40, "pets home"], ["Engraved pet tag", 10, "pets"],
+  ["Building bricks set", 30, "kids puzzles"], ["Science experiment kit", 25, "kids"], ["Picture books bundle", 20, "kids reading"], ["Art supplies caddy", 25, "kids art"], ["Outdoor explorer kit", 20, "kids outdoors"],
+  ["Cocktail shaker set", 30, "drinks"], ["Wine from the year they were born", 50, "drinks"], ["Craft beer tasting box", 30, "drinks"], ["Whisky stones and glasses", 30, "drinks"], ["Gin tasting set", 35, "drinks"],
+  ["Tickets to see their team", 70, "sport"], ["Team shirt", 60, "sport fashion"], ["Signed memorabilia", 80, "sport"], ["Golf/padel lesson", 50, "sport fitness"],
+  ["Instant camera", 70, "photo"], ["Custom photo book", 35, "photo home"], ["Phone lens kit", 25, "photo tech"], ["Digital photo frame", 60, "photo tech home"],
+  ["Cinema gift card", 25, "movies"], ["Mini projector", 90, "movies tech"], ["Gourmet popcorn set", 20, "movies"], ["Film-lovers' trivia game", 20, "movies puzzles"],
+  ["1000-piece jigsaw", 20, "puzzles home"], ["Escape-room-in-a-box", 25, "puzzles"], ["Escape room experience", 60, "puzzles"], ["Brain-teaser puzzle set", 15, "puzzles"],
+  ["Nice throw blanket", 35, "home"], ["Personalised doormat", 25, "home"], ["Fancy olive oil and vinegar set", 25, "cooking home"]].map(([t, p, tags]) => ({ t, p, tags: tags.split(" ") }));
+const TAG_WORDS = { coffee: "coffee espresso latte cafe", cooking: "cook cooking chef food kitchen", baking: "bake baking cake bread", gaming: "game gaming xbox playstation nintendo switch", reading: "read book books novel",
+  music: "music guitar piano band concert vinyl", fitness: "gym run running fitness yoga workout", outdoors: "hike hiking camping outdoor climbing", travel: "travel trip holiday", art: "art paint drawing craft",
+  tech: "tech gadget computer phone", garden: "garden plant plants gardening", wellness: "spa relax wellness self-care", fashion: "fashion clothes style jewellery jewelry", pets: "dog cat pet", kids: "kid kids toy",
+  drinks: "wine beer cocktail whisky gin", sport: "football soccer rugby golf tennis sport", photo: "photo photography camera", movies: "film movie cinema", home: "home interior decor", puzzles: "puzzle jigsaw board" };
+let fState = null;
+function finder(pid) {
+  const p = P(pid), txt = (p.interests || "").toLowerCase();
+  const pre = Object.keys(TAGS).filter((k) => TAG_WORDS[k].split(" ").some((w) => new RegExp("\\b" + w).test(txt)));
+  fState = { pid, tags: new Set(pre), max: p.budget > 0 ? Math.max(10, Math.round(Math.max(10, p.budget - spent(pid)) / 10) * 10) : 50 };
+  K.sheet("Gift ideas for " + K.esc(p.name), `<div class="body"></div>`, {});
+  drawFinder();
+}
+function drawFinder() {
+  const b = document.querySelector("#sheet .body"); if (!b || !fState) return;
+  const p = P(fState.pid), have = ideas.filter((i) => i.pid === p.id);
+  const res = BANK.filter((x) => x.p <= fState.max && (!fState.tags.size || x.tags.some((t) => fState.tags.has(t))) && !have.some((i) => similar(i.title, x.t)))
+    .map((x) => ({ ...x, score: x.tags.filter((t) => fState.tags.has(t)).length })).sort((a, z) => z.score - a.score || z.p - a.p).slice(0, 14);
+  b.innerHTML = `<p class="small">Pick what ${K.esc(p.name)} is into${p.interests ? " (pre-filled from their interests)" : ""}.</p>
+    <div class="chips">${Object.entries(TAGS).map(([k, l]) => `<span class="chip ${fState.tags.has(k) ? "on" : ""}" onclick="fState.tags.has('${k}')?fState.tags.delete('${k}'):fState.tags.add('${k}');drawFinder()">${l}</span>`).join("")}</div>
+    <div class="sec">Up to ${K.money(fState.max)}</div><input type="range" min="10" max="200" step="5" value="${fState.max}" style="width:100%" oninput="fState.max=+this.value;drawFinder()">
+    <div class="sec">Suggestions</div><div class="list">${res.map((x) => `<div class="item"><div class="grow"><b>${K.esc(x.t)}</b><span class="small">around ${K.money(x.p)} · ${x.tags.map((t) => TAGS[t].split(" ")[0]).join(" ")}</span></div>
+      <button class="round" style="font-size:20px" onclick='saveSuggestion(${JSON.stringify(x.t)},${x.p})'>＋</button></div>`).join("") || `<div class="item"><span class="sub">Nothing in this budget. Try more interests or a higher budget.</span></div>`}</div>
+    <p class="small">Prices are rough guides. Ideas you've already saved or given are hidden.</p>`;
+}
+function saveSuggestion(t, price) { ideas.push({ id: K.uid(), pid: fState.pid, title: t, notes: "", link: "", price, status: "idea", occ: "", created: Date.now(), bought: null, given: null }); save(); K.toast("Saved to ideas 💡"); drawFinder(); render(); }
 function editIdea(id, pid) {
   const ex = ideas.find((x) => x.id === id), i = ex ? { ...ex } : { id: K.uid(), pid: pid || (openP || people[0]?.id || null), title: "", notes: "", link: "", price: 0, status: "idea", occ: "", created: Date.now(), bought: null, given: null };
   if (!people.length) { K.toast("Add a person first"); return editPerson(); }
