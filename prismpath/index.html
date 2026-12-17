@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Prism Path</title>
+<meta name="description" content="Bend a laser with mirrors to light every crystal. Endless generated levels and a daily puzzle.">
+<meta name="theme-color" content="#070b16">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Prism Path">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 20%,#14203d,#070b16 70%) fixed;color:#e8f1ff;overflow:hidden;overscroll-behavior:none;
+ font:15px/1.3 -apple-system,system-ui,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none}
+#root{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 42px) 12px calc(env(safe-area-inset-bottom) + 12px)}
+#top{width:100%;max-width:480px;display:flex;align-items:center;gap:8px;flex:none}
+#top .t{flex:1;text-align:center;font-weight:800;font-size:18px}#top .t small{display:block;font-weight:500;opacity:.6;font-size:12px}
+#inv{font-weight:800;font-size:16px;min-height:24px;margin:8px 0 2px;text-align:center}
+#stage{flex:1;width:100%;display:flex;align-items:center;justify-content:center;min-height:0;position:relative}
+canvas{touch-action:none;display:block}
+#tip{font-size:13px;opacity:.7;text-align:center;min-height:18px;margin:4px 0 8px;max-width:420px}
+#bar{display:flex;gap:8px;width:100%;max-width:480px;flex:none}#bar button{flex:1}
+button{font:800 15px -apple-system,system-ui,sans-serif;color:#e8f1ff;border:0;border-radius:12px;padding:12px 10px;background:rgba(255,255,255,.09);cursor:pointer}
+button:active{transform:scale(.96)}button:disabled{opacity:.35}
+.go{background:linear-gradient(#5ee7ff,#2bb0ff);color:#04203a}
+.ov{position:fixed;inset:0;background:rgba(5,8,18,.93);display:none;flex-direction:column;align-items:center;overflow:auto;
+ padding:calc(env(safe-area-inset-top) + 24px) 16px calc(env(safe-area-inset-bottom) + 18px);z-index:5}
+.ov.show{display:flex}.ov>:first-child{margin-top:auto}.ov>:last-child{margin-bottom:auto}
+.ov h1{font-size:42px;margin:0;letter-spacing:2px;background:linear-gradient(90deg,#5ee7ff,#b48bff,#ff7ad9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.wide{width:100%;max-width:380px;margin:5px 0;padding:15px}
+.muted{opacity:.65;font-size:13px;text-align:center;max-width:380px}
+.big{font-size:44px;margin:8px 0}
+</style>
+</head>
+<body>
+<div id="root">
+  <div id="top"><button id="menuBtn">☰</button><div class="t" id="title">Level 1<small></small></div><button id="hintBtn">💡</button></div>
+  <div id="inv"></div>
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <div id="tip"></div>
+  <div id="bar"><button id="undoBtn">↶ Undo</button><button id="resetBtn">⟲ Reset</button></div>
+</div>
+
+<div class="ov" id="home">
+  <h1>PRISM PATH</h1>
+  <p class="muted">Bend the laser with mirrors so it lights every crystal. Tap a tile to place a mirror, tap again to flip it, once more to take it back.</p>
+  <button class="wide go" id="playBtn">Play</button>
+  <button class="wide" id="dailyBtn">Daily prism</button>
+  <button class="wide" id="pickBtn">Choose level</button>
+  <p class="muted" id="homeStats"></p>
+</div>
+
+<div class="ov" id="win">
+  <div class="big">💎</div>
+  <h2 id="winT" style="margin:0">Solved!</h2>
+  <p class="muted" id="winS"></p>
+  <button class="wide go" id="nextBtn">Next level</button>
+  <button class="wide" id="shareBtn">Copy result</button>
+  <button class="wide" id="winHome">Home</button>
+</div>
+
+<div class="ov" id="levels">
+  <h2>Choose level</h2>
+  <div id="lvGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:100%;max-width:380px"></div>
+  <button class="wide" id="lvBack">Back</button>
+</div>
+
+<script src="game.js"></script>
+<script src="/nav.js" data-mode="float" defer></script>
+</body>
+</html>
