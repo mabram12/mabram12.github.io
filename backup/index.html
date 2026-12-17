@@ -1,0 +1,72 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Backup · Mikey's Apps</title>
+<meta name="theme-color" content="#101322"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="/icons/hub-180.png"><link rel="icon" href="/icons/hub-192.png">
+<style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;background:linear-gradient(#101322,#1d1840) fixed;color:#fff;font:16px/1.35 -apple-system,system-ui,sans-serif}
+main{max-width:620px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 30px)}h1{font-size:30px;margin:8px 0 4px}h2{margin:24px 0 8px;opacity:.85;font-size:18px}
+p{opacity:.75}.card{background:rgba(255,255,255,.08);border-radius:16px;padding:6px 14px;margin:10px 0}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.07)}.row:last-child{border:0}.row .g{flex:1}.row small{opacity:.6;display:block}
+button{font:700 16px -apple-system,system-ui,sans-serif;color:#fff;border:0;border-radius:14px;padding:15px;background:rgba(255,255,255,.12);width:100%;margin:6px 0;cursor:pointer}
+button.go{background:#8fc3ff;color:#06203d}button:disabled{opacity:.4}input[type=checkbox]{width:22px;height:22px}
+#msg{min-height:22px;font-weight:600;color:#8fe39b;text-align:center}</style></head><body><main>
+<h1>💾 Backup</h1>
+<p>Every app here saves its data in this browser on this device. Save one backup file for all of them, then restore it on another device or browser, or after clearing Safari.</p>
+<h2>On this device</h2><div class="card" id="apps"></div>
+<button class="go" id="save">Save backup file</button>
+<h2>Restore</h2>
+<p>Pick a backup file. You can choose which apps to restore. Their current data on this device is replaced.</p>
+<button id="pick">Choose backup file…</button><input type="file" id="file" accept=".json,application/json" hidden>
+<div id="restore"></div>
+<div id="msg"></div>
+</main>
+<script>
+"use strict";
+const NAMES = { ef: "🔥 Emberfall", skylink: "✈️ SkyLink Arcade", splice: "🧬 Splice", rampart: "🏰 Rampart", pullstar: "🌌 Pullstar", tapwave: "🎵 Tapwave", gavel: "🔨 Gavel",
+  torchlit: "🔦 Torchlit", prism: "💎 Prism Path", subtrack: "💳 SubTrack", deepwork: "⏱️ Deep Work", streakly: "🔥 Streakly", freshkeep: "🥦 FreshKeep", splitsnap: "🧾 SplitSnap",
+  unsealed: "💌 Unsealed", sidequest: "🗺️ SideQuest", parkwise: "🅿️ Parkwise", giftnest: "🎁 GiftNest" };
+const $ = (id) => document.getElementById(id);
+const appOf = (k) => k.includes(".") ? k.slice(0, k.indexOf(".")) : "other";
+const label = (a) => NAMES[a] || (a === "other" ? "Other" : a);
+const kb = (n) => n < 1024 ? n + " B" : (n / 1024).toFixed(n < 10240 ? 1 : 0) + " KB";
+function group(obj) { const g = {}; for (const [k, v] of Object.entries(obj)) { const a = appOf(k); (g[a] = g[a] || { keys: 0, size: 0 }); g[a].keys++; g[a].size += k.length + String(v).length; } return g; }
+function current() { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); o[k] = localStorage.getItem(k); } return o; }
+function showApps() {
+  const g = group(current()), list = Object.entries(g).sort((a, b) => label(a[0]).replace(/^\W+/, "").localeCompare(label(b[0]).replace(/^\W+/, "")));
+  $("apps").innerHTML = list.length ? list.map(([a, x]) => `<div class="row"><div class="g"><b>${label(a)}</b><small>${x.keys} item${x.keys > 1 ? "s" : ""} · ${kb(x.size)}</small></div></div>`).join("")
+    : `<div class="row"><div class="g">No app data on this device yet.</div></div>`;
+  $("save").disabled = !list.length;
+}
+function stamp() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+$("save").onclick = async () => {
+  const data = { kind: "mikeys-apps-backup", version: 1, saved: new Date().toISOString(), data: current() };
+  const text = JSON.stringify(data), name = `mikeys-apps-backup-${stamp()}.json`, file = new File([text], name, { type: "application/json" });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); msg("Backup ready. Save it to Files."); return; } } catch (e) { if (e.name === "AbortError") return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); msg("Backup saved.");
+};
+$("pick").onclick = () => $("file").click();
+let pending = null;
+$("file").onchange = async () => {
+  const f = $("file").files[0]; $("file").value = ""; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (d.kind !== "mikeys-apps-backup" || !d.data || typeof d.data !== "object") throw 0;
+    pending = d.data;
+    const g = group(pending);
+    $("restore").innerHTML = `<div class="card">${Object.entries(g).map(([a, x]) => `<label class="row"><input type="checkbox" data-a="${a}" checked><div class="g"><b>${label(a)}</b><small>${x.keys} item${x.keys > 1 ? "s" : ""} · ${kb(x.size)}</small></div></label>`).join("")}</div>
+      <p>Backup from ${new Date(d.saved).toLocaleString()}.</p><button class="go" id="doRestore">Restore selected apps</button>`;
+    $("doRestore").onclick = restore; msg("");
+  } catch { $("restore").innerHTML = ""; msg("That file isn't a backup from this site.", true); }
+};
+function restore() {
+  const apps = [...document.querySelectorAll("[data-a]:checked")].map((c) => c.dataset.a);
+  if (!apps.length) return msg("Pick at least one app.", true);
+  if (!confirm(`Replace the data for ${apps.length} app${apps.length > 1 ? "s" : ""} on this device with the backup?`)) return;
+  for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (apps.includes(appOf(k))) localStorage.removeItem(k); }
+  let n = 0; for (const [k, v] of Object.entries(pending)) if (apps.includes(appOf(k))) { try { localStorage.setItem(k, v); n++; } catch {} }
+  $("restore").innerHTML = ""; pending = null; showApps(); msg(`Restored ${n} items. Open an app to see your data.`);
+}
+function msg(t, bad) { $("msg").textContent = t; $("msg").style.color = bad ? "#ff8a8a" : "#8fe39b"; }
+showApps();
+</script>
+<script src="/nav.js" defer></script>
+</body></html>
