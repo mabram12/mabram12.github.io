@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Torchlit</title>
+<meta name="description" content="A pocket card-dungeon roguelike: step through a 3x3 grid of cards, fight, loot and descend.">
+<meta name="theme-color" content="#120d0a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Torchlit">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 30%,#2a1c12,#120d0a 70%) fixed;color:#f6ead8;overflow:hidden;overscroll-behavior:none;
+ font:15px/1.3 -apple-system,system-ui,"Segoe UI",sans-serif;-webkit-user-select:none;user-select:none}
+#root{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 10px)}
+#hud{width:100%;max-width:440px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex:none}
+.stat{background:rgba(255,255,255,.07);border-radius:12px;padding:6px 10px;font-weight:800;font-size:16px;white-space:nowrap}
+.stat small{display:block;font-weight:600;font-size:10px;letter-spacing:1px;opacity:.6}
+#floorline{margin:8px 0 2px;font-weight:700;opacity:.8;font-size:13px;text-align:center;min-height:18px}
+#prog{width:100%;max-width:440px;height:6px;background:rgba(255,255,255,.08);border-radius:4px;overflow:hidden;flex:none}
+#prog i{display:block;height:100%;background:linear-gradient(90deg,#ff9b3d,#ffd36b);width:0;transition:width .25s}
+#boardwrap{flex:1;display:flex;align-items:center;justify-content:center;width:100%;min-height:0}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(440px,92vw,62vh);aspect-ratio:3/3.9;touch-action:none}
+.card{position:relative;border-radius:16px;background:linear-gradient(160deg,#3b2a1e,#241912);box-shadow:0 4px 0 #120c08,inset 0 0 0 2px rgba(255,214,150,.12);
+ display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:transform .12s}
+.card:active{transform:scale(.95)}
+.card .ic{font-size:min(13vw,7.4vh,52px);line-height:1;filter:drop-shadow(0 3px 2px rgba(0,0,0,.5))}
+.card .nm{font-size:11px;font-weight:700;opacity:.75;margin-top:6px;text-align:center;padding:0 4px}
+.card .v{position:absolute;top:6px;right:8px;font-weight:900;font-size:18px;text-shadow:0 2px 0 #000}
+.card .v2{position:absolute;top:6px;left:8px;font-weight:900;font-size:14px;text-shadow:0 2px 0 #000;color:#9fd0ff}
+.card.monster{background:linear-gradient(160deg,#4a1f1f,#2a1212)} .card.monster .v{color:#ff7a6b}
+.card.boss{background:linear-gradient(160deg,#5a1236,#2a0a1a);box-shadow:0 4px 0 #120c08,inset 0 0 0 2px #ff5aa8} .card.boss .v{color:#ff8ac4}
+.card.potion .v{color:#7dff9b}.card.weapon .v{color:#ffd36b}.card.armor .v{color:#9fd0ff}.card.gold .v{color:#ffe27a}.card.trap .v{color:#ff9b6b}.card.bomb .v{color:#ffb35a}
+.card.stairs{background:linear-gradient(160deg,#1f3a4a,#10202a);box-shadow:0 4px 0 #120c08,inset 0 0 0 2px #6be3ff}
+.card.hero{background:linear-gradient(160deg,#5a4020,#30210f);box-shadow:0 4px 0 #120c08,inset 0 0 0 3px #ffb347,0 0 24px rgba(255,170,60,.35)}
+.card.hero .v{color:#7dff9b}
+.card.adj{box-shadow:0 4px 0 #120c08,inset 0 0 0 2px rgba(255,214,150,.45)}
+.card.target{outline:3px solid #c08bff;outline-offset:-3px}
+.pop{animation:pop .22s ease-out}@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+.hit{animation:hit .3s}@keyframes hit{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.float{position:absolute;left:50%;top:40%;transform:translateX(-50%);font-weight:900;font-size:22px;pointer-events:none;animation:fl .8s forwards;text-shadow:0 2px 0 #000;z-index:3}
+@keyframes fl{to{top:-5%;opacity:0}}
+#bar{display:flex;gap:8px;width:100%;max-width:440px;flex:none}
+button{font:800 15px -apple-system,system-ui,sans-serif;color:#f6ead8;border:0;border-radius:12px;padding:12px;background:rgba(255,255,255,.1);cursor:pointer}
+button:active{transform:scale(.96)}button:disabled{opacity:.35}
+.go{background:linear-gradient(#ffb347,#ff8a2a);color:#2a1300}
+#bar button{flex:1}
+#ability.ready{background:linear-gradient(#b68bff,#7a4dff);color:#fff}
+#log{font-size:12px;opacity:.7;text-align:center;min-height:16px;margin:6px 0}
+.ov{position:fixed;inset:0;background:rgba(14,9,6,.94);display:none;flex-direction:column;align-items:center;overflow:auto;
+ padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 18px);z-index:5}
+.ov.show{display:flex}.ov>:first-child{margin-top:auto}.ov>:last-child{margin-bottom:auto}
+.ov h1{font-size:44px;margin:0;letter-spacing:3px;color:#ffc46b;text-shadow:0 0 24px rgba(255,150,40,.5)}
+.ov h2{margin:16px 0 8px}
+.wide{width:100%;max-width:400px;margin:5px 0;padding:14px}
+.muted{opacity:.65;font-size:13px;text-align:center;max-width:400px}
+.heroes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:400px;margin:8px 0}
+.hpick{background:rgba(255,255,255,.07);border-radius:14px;padding:10px 6px;text-align:center;cursor:pointer;border:2px solid transparent}
+.hpick.sel{border-color:#ffb347}.hpick.locked{opacity:.4}
+.hpick .ic{font-size:36px}.hpick b{display:block}.hpick small{opacity:.7;font-size:11px}
+.offer{display:flex;align-items:center;gap:12px;width:100%;max-width:400px;background:rgba(255,255,255,.07);border-radius:14px;padding:12px;margin:5px 0;cursor:pointer}
+.offer .ic{font-size:32px}.offer .t{flex:1}.offer .t b{display:block}.offer .t small{opacity:.7}.offer .p{font-weight:900;color:#ffe27a}
+.offer.bought,.offer.cant{opacity:.35}
+.relics{font-size:20px;letter-spacing:2px;min-height:24px;text-align:center}
+table.help{font-size:13px;max-width:400px;border-spacing:0 4px}table.help td:first-child{font-size:22px;padding-right:8px}
+</style>
+</head>
+<body>
+<div id="root">
+  <div id="hud">
+    <div class="stat" id="sHp"><small>HEALTH</small>❤️ 10/10</div>
+    <div class="stat" id="sWp"><small>WEAPON</small>🗡️ 0</div>
+    <div class="stat" id="sAr"><small>ARMOR</small>🛡️ 0</div>
+    <div class="stat" id="sGd"><small>GOLD</small>🪙 0</div>
+  </div>
+  <div id="floorline"></div>
+  <div id="prog"><i></i></div>
+  <div class="relics" id="relics"></div>
+  <div id="boardwrap"><div id="board"></div></div>
+  <div id="log"></div>
+  <div id="bar"><button id="menuBtn">☰</button><button id="ability">Ability</button></div>
+</div>
+
+<div class="ov" id="title">
+  <h1>TORCHLIT</h1>
+  <p class="muted">A pocket card dungeon. Step onto a neighbouring card to fight, loot or drink. The dungeon slides in behind you.</p>
+  <div class="heroes" id="heroes"></div>
+  <div class="muted" id="heroDesc"></div>
+  <button class="wide go" id="newRun">Descend</button>
+  <button class="wide" id="dailyRun">Daily Crypt</button>
+  <button class="wide" id="contRun" style="display:none">Continue run</button>
+  <button class="wide" id="helpBtn">How to play</button>
+  <p class="muted" id="records"></p>
+</div>
+
+<div class="ov" id="shop">
+  <h2 id="shopTitle">The Wandering Merchant</h2>
+  <p class="muted" id="shopSub"></p>
+  <div id="offers" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
+  <button class="wide go" id="shopDone">Go deeper</button>
+</div>
+
+<div class="ov" id="over">
+  <h1 id="overT">FALLEN</h1>
+  <p class="muted" id="overS"></p>
+  <button class="wide go" id="overAgain">New run</button>
+  <button class="wide" id="overShare">Copy result</button>
+  <button class="wide" id="overMenu">Title</button>
+</div>
+
+<div class="ov" id="help">
+  <h2>How to play</h2>
+  <table class="help">
+    <tr><td>👣</td><td>Tap a card next to your hero (no diagonals). You step onto it and the row behind you slides along, with a new card at the edge.</td></tr>
+    <tr><td>👹</td><td>Monsters: your weapon hits for its value and loses that much durability per kill. A weapon too weak to kill chips the monster and breaks. No weapon? Armor, then health, soaks the monster's value.</td></tr>
+    <tr><td>🧪</td><td>Potions heal. 🗡️ Weapons replace yours. 🛡️ Armor stacks up to your cap. 🪙 Gold buys upgrades between floors.</td></tr>
+    <tr><td>🪤</td><td>Traps bite for their value. 💣 Bombs damage every monster next to them when you step on them.</td></tr>
+    <tr><td>🎁</td><td>Chests hold loot, or a mimic.</td></tr>
+    <tr><td>🚪</td><td>After enough steps a stairway appears. Every 5th floor a boss guards it, and it hits back.</td></tr>
+    <tr><td>✨</td><td>Each hero has an ability that charges as you walk.</td></tr>
+  </table>
+  <button class="wide go" id="helpDone">Got it</button>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
