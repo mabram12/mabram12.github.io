@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" data-app="tripkit">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tripkit</title>
+<meta name="description" content="Smart packing lists built from your trip length, weather and plans.">
+<meta name="theme-color" content="#0a84ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tripkit">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="kit.css">
+<style>
+  :root { --acc:#0a84ff }
+  .trip { display:flex; align-items:center; gap:12px; padding:14px; background:var(--card); border-radius:16px; margin:10px 0; cursor:pointer }
+  .trip .em { font-size:34px } .trip .grow { flex:1; min-width:0 } .trip b { display:block; font-size:18px }
+  .pk { display:flex; align-items:center; gap:12px; padding:11px 14px; border-bottom:1px solid var(--line); cursor:pointer }
+  .pk:last-child { border-bottom:0 } .pk .box { width:24px; height:24px; border-radius:7px; border:2px solid var(--line); flex:none; display:flex; align-items:center; justify-content:center; color:#fff; font-size:15px }
+  .pk.on .box { background:var(--green); border-color:var(--green) } .pk.on .nm { text-decoration:line-through; color:var(--sub) } .pk .nm { flex:1 } .pk .q { color:var(--sub); font-size:15px } .pk .x { color:var(--sub); padding:0 4px }
+  .catbar { display:flex; justify-content:space-between; align-items:baseline }
+  .hero { text-align:center; padding:6px 0 2px } .hero .em { font-size:52px } .hero h1 { margin:2px 0; font-size:28px }
+  .acts { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:12px; background:var(--card) } .acts span { text-align:center; padding:10px 4px; border-radius:12px; background:var(--line); font-size:13px; cursor:pointer }
+  .acts span i { display:block; font-style:normal; font-size:24px } .acts span.on { background:var(--acc); color:#fff }
+  .addrow { display:flex; gap:8px; margin:8px 0 } .addrow input { flex:1; min-width:0; font:17px -apple-system,system-ui,sans-serif; padding:11px 12px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--text) }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="kit.js"></script>
+<script src="app.js"></script>
+<script src="/nav.js" data-mode="push" defer></script>
+</body>
+</html>
