@@ -88,6 +88,7 @@ function insights() {
     <div class="sec">12-month forecast</div><div class="card"><div class="bars">${months.map(([d, v]) => `<div><i style="height:${(v / max) * 100}%"></i>${d.toLocaleDateString(undefined, { month: "narrow" })}</div>`).join("")}</div>
       <p class="small" style="text-align:center;margin:8px 0 0">${K.money(months.reduce((a, x) => a + x[1], 0))} over the next 12 months</p></div>
     <div class="sec">Most expensive</div>${top.length ? `<div class="list">${top.map((s, i) => `<div class="item" onclick="edit('${s.id}')"><b style="width:20px">${i + 1}</b>${ico(s)}<div class="grow"><b>${K.esc(s.name)}</b></div><div class="right"><b>${K.money(yearly(s))}</b><div class="small">per year</div></div></div>`).join("")}</div>` : `<p class="small">Add subscriptions to see rankings.</p>`}
+    ${cancelPlanner()}
     <div class="sec">Savings ideas</div><div class="card">${ideas.length ? ideas.map((t) => `<p style="margin:6px 0">💡 ${t}</p>`).join("") : `<p class="small" style="margin:0">No ideas yet. You're running lean!</p>`}</div>`;
 }
 function settings() {
@@ -101,6 +102,24 @@ function exportCSV() { K.download("subtrack.csv", K.csv([["Name", "Price", "Cycl
 async function enableNotifs() { if (await K.notifyPermission()) { K.set("notify", true); K.toast("Alerts on"); checkDue(); } else K.toast("Notifications not allowed in this browser"); }
 function checkDue() { if (!K.get("notify", false)) return; const key = K.iso(new Date()); if (K.get("notified", "") === key) return; subs.filter((s) => s.active && s.remind && daysUntil(s) === s.remindDays).forEach((s) => K.notify(`${s.name} renews ${dueLabel(daysUntil(s))}`, K.money(s.price))); K.set("notified", key); }
 
+// ---------- What-if cancel planner + money saved by cancelling ----------
+let whatIf = new Set();
+const savedSoFar = (s) => (!s.active && s.cancelledOn ? Math.max(0, K.diffDays(K.parse(s.cancelledOn), new Date()) / 30.44) * (s.wasMonthly || 0) : 0);
+function cancelPlanner() {
+  const act = subs.filter((s) => s.active).sort((a, b) => monthly(b) - monthly(a)), gone = subs.filter((s) => !s.active && s.cancelledOn);
+  const m = act.filter((s) => whatIf.has(s.id)).reduce((a, s) => a + monthly(s), 0), total = gone.reduce((a, s) => a + savedSoFar(s), 0);
+  return `<div class="sec">What if I cancelled…</div><div class="list">${act.map((s) => `<div class="item" onclick="whatIf.has('${s.id}')?whatIf.delete('${s.id}'):whatIf.add('${s.id}');render()">${ico(s)}<div class="grow"><b>${K.esc(s.name)}</b><span class="small">${K.money(monthly(s))} a month</span></div><span style="font-size:22px">${whatIf.has(s.id) ? "✂️" : "⚪️"}</span></div>`).join("") || `<div class="item"><span class="sub">No active subscriptions.</span></div>`}</div>
+    ${m ? `<div class="card"><b>You'd save ${K.money(m)} a month</b><div class="small">${K.money(m * 12)} a year · ${K.money(m * 60)} over 5 years</div>
+      <button class="wide" style="margin-top:10px" onclick="cancelPicked()">I've cancelled these</button></div>` : ""}
+    ${gone.length ? `<div class="card"><div class="small">Saved since you cancelled</div><b class="big" style="color:var(--green)">${K.money(total)}</b>
+      <div class="small">${gone.map((s) => `${K.esc(s.name)} (${K.fmtDate(K.parse(s.cancelledOn))})`).join(" · ")}</div></div>` : ""}`;
+}
+function cancelPicked() {
+  const picked = subs.filter((s) => whatIf.has(s.id));
+  if (!picked.length || !confirm(`Mark ${picked.length} subscription${picked.length > 1 ? "s" : ""} as cancelled? You can switch them back on in Edit.`)) return;
+  for (const s of picked) { s.wasMonthly = monthly(s); s.active = false; s.cancelledOn = K.iso(new Date()); }
+  whatIf.clear(); save(); render(); K.toast("Nice! Savings are tracked in Insights");
+}
 function edit(id, tpl) {
   const ex = subs.find((s) => s.id === id), t = tpl != null ? TEMPLATES[tpl] : null;
   const s = ex ? { ...ex } : { id: K.uid(), name: t ? t[0] : "", price: "", cycle: t ? t[3] : "monthly", cat: t ? t[1] : "other", first: K.iso(new Date()), remind: true, remindDays: 1, notes: "", color: t ? t[2] : COLORS[0], active: true, trial: false };
@@ -121,6 +140,7 @@ function edit(id, tpl) {
     const name = K.val("f-name").trim(), price = parseFloat(K.val("f-price"));
     if (!name || !(price >= 0)) { K.toast("Add a name and a price"); return false; }
     Object.assign(s, { name, price, cycle: K.val("f-cycle"), first: K.val("f-first") || K.iso(new Date()), cat: K.val("f-cat"), color: _c, trial: K.val("f-trial"), active: K.val("f-active"), remind: K.val("f-remind"), remindDays: Math.max(0, Math.min(30, +K.val("f-days") || 0)), notes: K.val("f-notes") });
+    if (s.active) { delete s.cancelledOn; delete s.wasMonthly; } else if (ex && ex.active) { s.cancelledOn = K.iso(new Date()); s.wasMonthly = monthly(ex); }
     if (ex) subs[subs.indexOf(ex)] = s; else subs.push(s);
     save(); render(); K.toast("Saved");
   } });
