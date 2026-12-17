@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" data-app="splitsnap">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SplitSnap</title>
+<meta name="description" content="Split a restaurant bill fairly: scan or type the receipt, tap who had what, and tax and tip are shared out for you.">
+<meta name="theme-color" content="#007aff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SplitSnap">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="kit.css">
+<style>
+  :root { --acc:#007aff }
+  .people { display:flex; gap:10px; overflow-x:auto; padding:10px 16px; background:var(--card); border-radius:14px }
+  .av { flex:none; display:flex; flex-direction:column; align-items:center; gap:4px; font-size:12px; cursor:pointer; min-width:52px }
+  .av i { width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; font-style:normal; font-weight:700; font-size:16px; border:3px solid transparent }
+  .av.on i { border-color:var(--text) } .av.add i { background:var(--line); color:var(--sub); font-size:24px }
+  .row { display:flex; align-items:center; gap:8px; padding:10px 12px; border-bottom:1px solid var(--line); background:var(--card) }
+  .row input { border:none; background:transparent; font:inherit; color:inherit; outline:none; min-width:0 }
+  .row .nm { flex:1 } .row .pr { width:76px; text-align:right }
+  .owners { display:flex; gap:3px; flex-wrap:wrap; max-width:110px; justify-content:flex-end }
+  .owners b { width:22px; height:22px; border-radius:50%; color:#fff; font-size:10px; display:flex; align-items:center; justify-content:center; opacity:.22; cursor:pointer }
+  .owners b.on { opacity:1 }
+  .tot { display:flex; justify-content:space-between; padding:4px 0; font-size:15px } .tot.big { font-size:20px; font-weight:800; padding-top:8px }
+  .share { border-left:5px solid; } .share .head { display:flex; align-items:center; gap:10px } .share .amt { margin-left:auto; font-size:22px; font-weight:800 }
+  .share .lines { font-size:14px; color:var(--sub); margin:8px 0 } .share .lines div { display:flex; justify-content:space-between; padding:2px 0 }
+  .btns { display:flex; gap:8px; flex-wrap:wrap } .btns button { padding:8px 12px; font-size:14px }
+  textarea.receipt { width:100%; min-height:220px; font-family:ui-monospace,Menlo,monospace; font-size:13px; border:none; padding:12px; background:var(--card); color:var(--text); border-radius:12px; box-sizing:border-box }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<script src="kit.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

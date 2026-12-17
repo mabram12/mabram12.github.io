@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en" data-app="freshkeep">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FreshKeep</title>
+<meta name="description" content="Track what's in your fridge, freezer and pantry, get expiry reminders and recipes to use food up.">
+<meta name="theme-color" content="#34c759">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FreshKeep">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="kit.css">
+<style>
+  :root { --acc:#34c759 }
+  .food { display:flex; align-items:center; gap:12px }
+  .food .left { margin-left:auto; text-align:right; font-size:13px; font-weight:600; white-space:nowrap }
+  .dot { width:9px; height:9px; border-radius:50%; display:inline-block; margin-right:5px }
+  .acts { display:flex; gap:6px; margin-left:6px } .acts button { padding:6px 9px; font-size:15px; border-radius:10px }
+  .recipe ol, .recipe ul { margin:6px 0 0 0; padding-left:20px; line-height:1.5 }
+  .big { font-size:34px; font-weight:800 }
+  .hbar { display:flex; align-items:center; gap:8px; margin:6px 0; font-size:14px } .hbar .t { flex:1; height:10px; border-radius:5px; background:var(--line); overflow:hidden } .hbar .t i { display:block; height:100%; background:var(--acc) }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="kit.js"></script>
+<script src="recipes.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
