@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" data-app="subtrack">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SubTrack</title>
+<meta name="description" content="Track subscriptions and bills: totals, upcoming renewals, calendar and insights.">
+<meta name="theme-color" content="#5e5ce6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SubTrack">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="kit.css">
+<style>
+  :root { --acc:#5e5ce6 }
+  .cal { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; text-align:center }
+  .cal .h { font-size:12px; color:var(--sub); padding:4px 0 } .cal .d { aspect-ratio:1; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:15px; cursor:pointer }
+  .cal .d.today { background:var(--acc); color:#fff } .cal .d.sel { outline:2px solid var(--acc) } .cal .dots { display:flex; gap:2px; height:6px; margin-top:2px } .cal .dots i { width:5px; height:5px; border-radius:50% }
+  .donut { display:flex; gap:16px; align-items:center } .legend div { display:flex; align-items:center; gap:6px; font-size:14px; margin:3px 0 } .legend i { width:10px; height:10px; border-radius:3px }
+  .colors { display:flex; flex-wrap:wrap; gap:8px; padding:12px 16px; background:var(--card) } .colors i { width:30px; height:30px; border-radius:50%; cursor:pointer; border:3px solid transparent } .colors i.on { border-color:var(--text) }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="kit.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
