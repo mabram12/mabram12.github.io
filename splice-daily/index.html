@@ -53,6 +53,8 @@
   pre.share { background:rgba(0,0,0,.25); padding:12px; border-radius:12px; font-size:20px; white-space:pre-wrap; text-align:center }
   .muted { opacity:.65; font-size:14px }
   .hidden { display:none }
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.cal .dow{text-align:center;font-size:12px;opacity:.55}
+.cal .cd{padding:10px 0;font-size:15px;min-width:0}.cal .cd.won{background:#2e9e5b;color:#fff}.cal .cd.lost{background:#b8434e;color:#fff}.cal .cd.part{background:#d1a43a;color:#222}
 </style>
 </head>
 <body>
@@ -117,9 +119,9 @@ function record(day, won, mistakes) {
 // ---------- Game ----------
 const COLORS = ["var(--c0)", "var(--c1)", "var(--c2)", "var(--c3)"], EMOJI = ["🟩", "🟨", "🟦", "🟪"];
 let g = null;
-function newGame(daily) {
-  const day = dayIndex(), p = daily ? dailyPuzzle(day) : practicePuzzle();
-  g = { p, day: daily ? day : null, order: p.frags.map((_, i) => i), solved: [], used: [], sel: [], mistakes: 0, attempts: [], hints: {}, hintsUsed: 0, status: "playing" };
+function newGame(daily, past) {
+  const day = past != null ? past : dayIndex(), p = daily ? dailyPuzzle(day) : practicePuzzle();
+  g = { p, day: daily ? day : null, archive: past != null, order: p.frags.map((_, i) => i), solved: [], used: [], sel: [], mistakes: 0, attempts: [], hints: {}, hintsUsed: 0, status: "playing" };
   if (daily) { const s = load("splice.daily." + day, null); if (s) Object.assign(g, s, { p, sel: [] }); }
 }
 function persist() { if (g.day != null) { const { p, sel, ...rest } = g; save("splice.daily." + g.day, rest); } }
@@ -161,7 +163,7 @@ function evaluate() {
 function finish(won) {
   g.status = won ? "won" : "lost";
   if (!won) { for (const w of unsolved()) g.solved.push(w); g.used = g.order.slice(); }
-  if (g.day != null) record(g.day, won, g.mistakes);
+  if (g.day != null && !g.archive) record(g.day, won, g.mistakes);
 }
 function hint() {
   if (g.status !== "playing") return;
@@ -177,7 +179,7 @@ function shuffle() {
   g.order = g.order.filter((i) => g.used.includes(i)).concat(free); render();
 }
 function shareText() {
-  const title = g.day == null ? "Splice (practice)" : `Splice #${g.p.number}`;
+  const title = g.day == null ? "Splice (practice)" : `Splice #${g.p.number}${g.archive ? " (archive)" : ""}`;
   const res = g.status === "won" ? `${g.mistakes}/4 misses` : "X/4";
   const grid = g.attempts.map((a) => (a === "real" ? "⬜" : a === "miss" ? "🟥" : EMOJI[a % 4])).join("");
   const extras = [];
@@ -198,7 +200,7 @@ function toast(msg) {
 }
 const $app = document.getElementById("app");
 let screen = "home";
-function go(s, daily) { screen = s; if (s === "game") newGame(daily); render(); window.scrollTo(0, 0); }
+function go(s, daily, past) { screen = s; if (s === "game") newGame(daily, past); render(); window.scrollTo(0, 0); }
 
 function statsCard() {
   const max = Math.max(1, ...stats.dist);
@@ -216,7 +218,7 @@ function render() {
     const done = s && s.status !== "playing";
     $app.innerHTML = `<h1>Splice 🧬</h1><p class="sub">Puzzle #${day + 1} · four words, twelve pieces</p>
       <button class="primary" onclick="go('game',true)">${done ? "See today's result" : s ? "Continue today's puzzle" : "Play today's puzzle"}</button>
-      <div style="height:10px"></div><button onclick="go('game',false)">Practice (endless)</button>
+      <div style="height:10px"></div><div class="row"><button onclick="go('archive')">📅 Archive</button><button onclick="go('game',false)">Practice</button></div>
       ${statsCard()}
       <div class="card"><b>How to play</b><p class="muted">Four six-letter words were cut into two-letter pieces. Tap three pieces in order to splice a word back together.
       A wrong splice costs a life (you have 4). Spelling a real word that isn't one of today's is free. Hints light up the next piece of a hidden word:
@@ -224,23 +226,48 @@ function render() {
       <p class="muted" style="text-align:center">New puzzle at midnight. Same puzzle as the iPhone app.</p>`;
     return;
   }
+  if (screen === "archive") { renderArchive(); return; }
   const h = hinted();
   const solvedRows = g.solved.map((w, k) => `<div class="word" style="background:${g.status === "lost" && k >= g.attempts.filter((a) => typeof a === "number").length ? "#8a8fa3" : COLORS[k % 4]}">${w}</div>`).join("");
   const tiles = g.order.filter((i) => !g.used.includes(i)).map((i) =>
     `<div class="tile ${g.sel.includes(i) ? "sel" : ""} ${h.has(i) ? "hint" : ""}" onclick="tap(${i})">${g.p.frags[i]}</div>`).join("");
   const over = g.status !== "playing";
-  $app.innerHTML = `<div class="top"><button class="back" onclick="go('home')">‹ Home</button>
+  $app.innerHTML = `<div class="top"><button class="back" onclick="go('${g.archive ? "archive" : "home"}')">‹ ${g.archive ? "Archive" : "Home"}</button>
       <b>${g.day == null ? "Practice" : "Splice #" + g.p.number}</b>
       <span class="lives">${"❤️".repeat(4 - g.mistakes)}${"🖤".repeat(g.mistakes)}</span></div>
     <div class="solved">${solvedRows}</div>
     ${over ? `<div class="card" style="text-align:center"><h2 style="margin:4px 0">${g.status === "won" ? "Solved! 🎉" : "Out of lives"}</h2>
         <pre class="share">${shareText()}</pre>
-        <div class="row"><button class="primary" onclick="share()">Share</button><button onclick="go('game',false)">Practice</button></div></div>
-        ${g.day != null ? statsCard() : ""}`
+        <div class="row"><button class="primary" onclick="share()">Share</button>${g.archive ? `<button onclick="nextArchive()">Next unplayed ›</button>` : `<button onclick="go('game',false)">Practice</button>`}</div></div>
+        ${g.day != null && !g.archive ? statsCard() : ""}`
       : `<div class="preview">${g.sel.map((i) => g.p.frags[i]).join("") || '<span class="muted" style="letter-spacing:0;font-size:15px;font-weight:500">Tap three pieces</span>'}</div>
     <div class="grid">${tiles}</div>
     <div class="row"><button onclick="shuffle()">Shuffle</button><button onclick="g.sel=[];render()" ${g.sel.length ? "" : "disabled"}>Clear</button>
       <button onclick="hint()">💡 ${hintsAvailable()}</button></div>`}`;
+}
+// ---------- Archive: replay any past daily (doesn't touch streak stats) ----------
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const dayDate = (d) => new Date(2026, 0, 1 + d);
+const dayState = (d) => { const s = load("splice.daily." + d, null); return !s ? "" : s.status === "won" ? "won" : s.status === "lost" ? "lost" : "part"; };
+function nextArchive() {
+  for (let d = dayIndex() - 1; d >= 0; d--) if (!dayState(d)) return go("game", true, d);
+  toast("You've played every archive puzzle!"); go("archive");
+}
+function renderArchive() {
+  const today = dayIndex(); let won = 0, html = "";
+  for (let d = 0; d < today; d++) if (dayState(d) === "won") won++;
+  const months = [];
+  for (let d = today - 1; d >= 0; d--) { const dt = dayDate(d), k = dt.getFullYear() * 12 + dt.getMonth(); if (!months.length || months[months.length - 1].k !== k) months.push({ k, dt, days: [] }); months[months.length - 1].days.push(d); }
+  for (const m of months) {
+    const days = m.days.slice().reverse(), lead = dayDate(days[0]).getDay();
+    html += `<h3 style="margin:18px 0 8px">${MONTHS[m.dt.getMonth()]} ${m.dt.getFullYear()}</h3><div class="cal">` +
+      "SMTWTFS".split("").map((c) => `<span class="dow">${c}</span>`).join("") + "<span></span>".repeat(lead) +
+      days.map((d) => `<button class="cd ${dayState(d)}" onclick="go('game',true,${d})">${dayDate(d).getDate()}</button>`).join("") + "</div>";
+  }
+  $app.innerHTML = `<div class="top"><button class="back" onclick="go('home')">‹ Home</button><b>Archive</b><span></span></div>
+    <p class="sub">Every past daily puzzle. Solved ${won} of ${today}. Archive games don't change your streak.</p>
+    <button class="primary" onclick="nextArchive()">Play next unplayed</button>
+    <p class="muted" style="text-align:center">🟩 solved · 🟥 missed · 🟨 started</p>${html}`;
 }
 render();
 </script>
