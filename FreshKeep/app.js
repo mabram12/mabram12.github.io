@@ -21,8 +21,8 @@ const active = () => items.filter((i) => i.status === "active").sort((a, b) => a
 
 function setTab(t) { tab = t; openRecipe = null; render(); window.scrollTo(0, 0); }
 function render() {
-  K.tabs([["kitchen", "🧺", "Kitchen"], ["recipes", "🍳", "Use It Up"], ["impact", "📊", "Impact"], ["settings", "⚙️", "Settings"]], tab, setTab);
-  ({ kitchen, recipes, impact, settings })[tab]();
+  K.tabs([["kitchen", "🧺", "Kitchen"], ["shopping", "🛒", "Shopping"], ["recipes", "🍳", "Use It Up"], ["impact", "📊", "Impact"], ["settings", "⚙️", "Settings"]], tab, setTab);
+  ({ kitchen, shopping, recipes, impact, settings })[tab]();
 }
 function kitchen() {
   const list = active().filter((i) => filter === "all" || i.loc === filter);
@@ -39,7 +39,42 @@ function row(i) {
     <div class="grow"><b>${K.esc(i.name)}${i.qty > 1 ? ` <span class="small">×${i.qty}</span>` : ""}</b><span class="small"><span style="color:${u[1]};font-weight:600">${label(d)}</span> · ${LOCS[i.loc][0]}</span></div>
     <div class="acts"><button class="gray" onclick="event.stopPropagation();mark('${i.id}','used')" aria-label="Used">✓</button><button class="gray" onclick="event.stopPropagation();mark('${i.id}','wasted')" aria-label="Binned">🗑</button></div></div>`;
 }
-function mark(id, st) { const i = items.find((x) => x.id === id); i.status = st; i.resolved = K.iso(K.day()); save(); render(); K.buzz(); K.toast(st === "used" ? `Nice, ${i.name} rescued 🎉` : `${i.name} binned`); }
+function mark(id, st) {
+  const i = items.find((x) => x.id === id); i.status = st; i.resolved = K.iso(K.day()); save(); render(); K.buzz(); K.toast(st === "used" ? `Nice, ${i.name} rescued 🎉` : `${i.name} binned`);
+  if (!shop.some((x) => !x.done && x.name.toLowerCase() === i.name.toLowerCase()) && !active().some((x) => x.name.toLowerCase() === i.name.toLowerCase()))
+    setTimeout(() => K.sheet("Running low?", `<p style="text-align:center;margin:16px 0">Add <b>${K.esc(i.name)}</b> to your shopping list?</p>
+      <div class="grid2"><button class="gray" onclick="K.closeSheet()">No thanks</button><button onclick="addShop(${JSON.stringify(i.name).replace(/"/g, "&quot;")},'${i.cat}','${i.loc}');K.closeSheet();K.toast('Added to shopping 🛒')">Add to list</button></div>`), 350);
+}
+// ---------- Shopping list: tick things off in the shop, then put them away into the kitchen with expiry dates ----------
+let shop = K.get("shop", []);
+const saveShop = () => K.set("shop", shop);
+const GUESS = [["dairy", "milk cheese yogurt yoghurt butter cream"], ["meat", "chicken beef pork mince bacon ham sausage steak turkey lamb"], ["fish", "salmon fish tuna prawn shrimp cod"],
+  ["fruit", "apple banana berr orange grape lemon lime pear peach mango melon kiwi"], ["bakery", "bread bagel bun wrap croissant roll tortilla"], ["eggs", "egg"], ["drinks", "juice water cola soda coffee tea beer wine"],
+  ["grains", "rice pasta oat flour cereal noodle quinoa"], ["frozen", "frozen ice cream pizza peas"], ["condiments", "sauce ketchup mayo mustard oil vinegar jam honey spread"], ["snacks", "crisps chips biscuit cookie chocolate nuts crackers"],
+  ["produce", "lettuce spinach carrot onion potato tomato pepper broccoli cucumber garlic mushroom courgette zucchini avocado salad herb celery cabbage kale"]];
+function guessCat(name) { const n = name.toLowerCase(); for (const [c, words] of GUESS) if (words.split(" ").some((w) => n.includes(w))) return c; return "other"; }
+const guessLoc = (cat) => (cat === "frozen" ? "freezer" : ["grains", "condiments", "snacks", "drinks", "bakery"].includes(cat) ? "pantry" : "fridge");
+function addShop(name, cat, loc) { name = String(name).trim(); if (!name) return; cat = cat || guessCat(name); shop.push({ id: K.uid(), name, cat, loc: loc || guessLoc(cat), done: false }); saveShop(); if (tab === "shopping") render(); }
+function shopping() {
+  const todo = shop.filter((x) => !x.done), got = shop.filter((x) => x.done);
+  const soon = active().filter((i) => daysLeft(i) <= 2 && !shop.some((x) => x.name.toLowerCase() === i.name.toLowerCase())).slice(0, 6);
+  const line = (x) => `<div class="item" onclick="const s=shop.find(y=>y.id==='${x.id}');s.done=!s.done;saveShop();render()"><span style="font-size:22px">${x.done ? "✅" : "⬜️"}</span>
+    <div class="grow"><b style="${x.done ? "text-decoration:line-through;opacity:.55" : ""}">${K.esc(x.name)}</b><span class="small">${CATS[x.cat][0]} ${cap(x.cat)} · ${LOCS[x.loc][0]}</span></div>
+    <span onclick="event.stopPropagation();shop=shop.filter(y=>y.id!=='${x.id}');saveShop();render()" style="padding:4px 6px;color:var(--sub)">✕</span></div>`;
+  $.innerHTML = `<header class="top"><h1>Shopping</h1></header>
+    <div class="addrow" style="display:flex;gap:8px;margin:6px 0 10px"><input id="shopIn" placeholder="Add an item, e.g. Milk" style="flex:1;min-width:0;font:17px -apple-system,system-ui,sans-serif;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text)"
+      onkeydown="if(event.key==='Enter'){addShop(this.value);setTimeout(()=>document.getElementById('shopIn')?.focus(),0)}"><button onclick="addShop(document.getElementById('shopIn').value);setTimeout(()=>document.getElementById('shopIn')?.focus(),0)">Add</button></div>
+    ${todo.length ? `<div class="sec">To buy · ${todo.length}</div><div class="list">${todo.map(line).join("")}</div>` : ""}
+    ${got.length ? `<div class="sec">In the basket · ${got.length}</div><div class="list">${got.map(line).join("")}</div>
+      <button class="wide" onclick="putAway()">🧺 Put away ${got.length} item${got.length > 1 ? "s" : ""}</button><p class="small" style="text-align:center">Adds them to your kitchen with typical expiry dates. Edit any to match the label.</p>` : ""}
+    ${!shop.length ? `<div class="empty"><div class="e">🛒</div>Your list is empty. When you use something up, FreshKeep offers to add it here.</div>` : ""}
+    ${soon.length ? `<div class="sec">Running out soon</div><div class="chips">${soon.map((i) => `<span class="chip" onclick="addShop(${JSON.stringify(i.name).replace(/"/g, "&quot;")},'${i.cat}','${i.loc}')">＋ ${K.esc(i.name)}</span>`).join("")}</div>` : ""}`;
+}
+function putAway() {
+  const got = shop.filter((x) => x.done);
+  for (const x of got) items.push({ id: K.uid(), name: x.name, cat: x.cat, loc: x.loc, qty: 1, exp: K.iso(K.addDays(K.day(), shelf(x.cat, x.loc))), added: K.iso(K.day()), price: 0, notes: "", status: "active", resolved: null });
+  shop = shop.filter((x) => !x.done); save(); saveShop(); K.toast(`${got.length} item${got.length > 1 ? "s" : ""} put away 🧺`); tab = "kitchen"; render();
+}
 function edit(id) {
   const ex = items.find((x) => x.id === id);
   const it = ex ? { ...ex } : { id: K.uid(), name: "", cat: "other", loc: "fridge", qty: 1, exp: K.iso(K.addDays(K.day(), 7)), added: K.iso(K.day()), price: 0, notes: "", status: "active", resolved: null };
