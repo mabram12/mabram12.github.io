@@ -69,7 +69,7 @@ const hpMult = (w) => { const x = Math.max(0, w - 1); return 1 + 0.3 * x + 0.035
 function makeWave(w) {
   const out = [], m = hpMult(w), pool = ["grunt", "grunt"];
   if (w >= 2) pool.push("runner"); if (w >= 3) pool.push("swarm"); if (w >= 4) pool.push("brute");
-  let pts = w === TOTAL_WAVES ? 30 : 10 + w * 4;
+  let pts = w === TOTAL_WAVES ? 30 : w > TOTAL_WAVES ? 30 + (w - TOTAL_WAVES) * 3 : 10 + w * 4;
   while (pts > 0) {
     const k = pool[Math.floor(Math.random() * pool.length)];
     if (k === "swarm") { for (let i = 0; i < 5; i++) out.push({ k: "swarm", d: 0.18, m }); out.push({ k: "grunt", d: 0.8, m }); pts -= 4; }
@@ -79,17 +79,20 @@ function makeWave(w) {
   }
   if (w === WARDEN_WAVE) out.splice(Math.floor(out.length / 2), 0, { k: "warden", d: 2.5, m: 1 });
   if (w === TOTAL_WAVES) out.unshift({ k: "colossus", d: 4, m: 1 });
+  // Endless: a Warden every 6th wave and a Colossus every 12th, scaled with the wave.
+  if (w > TOTAL_WAVES && w % 12 === 0) out.unshift({ k: "colossus", d: 4, m: hpMult(w) / hpMult(TOTAL_WAVES) });
+  else if (w > TOTAL_WAVES && w % 6 === 0) out.splice(Math.floor(out.length / 2), 0, { k: "warden", d: 2.5, m: hpMult(w) / hpMult(WARDEN_WAVE) });
   return out;
 }
 
 // ---------- meta ----------
-const meta = { shards: store.get("shards", 0), relics: store.get("relics", []), best: store.get("best", 0), wins: store.get("wins", 0), theme: store.get("theme", "classic") };
-const saveMeta = () => { store.set("shards", meta.shards); store.set("relics", meta.relics); store.set("best", meta.best); store.set("wins", meta.wins); store.set("theme", meta.theme); };
+const meta = { shards: store.get("shards", 0), relics: store.get("relics", []), best: store.get("best", 0), wins: store.get("wins", 0), theme: store.get("theme", "classic"), endless: store.get("endless", 0) };
+const saveMeta = () => { store.set("endless", meta.endless); store.set("shards", meta.shards); store.set("relics", meta.relics); store.set("best", meta.best); store.set("wins", meta.wins); store.set("theme", meta.theme); };
 const has = (r) => meta.relics.includes(r);
 
 // ---------- run state ----------
 let R = null;
-function newRun() {
+function newRun(endless) {
   const layout = LAYOUTS[Math.floor(Math.random() * LAYOUTS.length)];
   const wp = layout.map(([c, r]) => ({ x: (c + 0.5) * TILE, y: (r + 0.5) * TILE }));
   const seg = []; let total = 0;
@@ -104,7 +107,7 @@ function newRun() {
   R = { layout, wp, seg, total, pathTiles, rift: layout.find(inGrid), gate: [...layout].reverse().find(inGrid),
     gold: 160 + (has("coffers") ? 40 : 0), lives: 20 + (has("walls") ? 5 : 0), cleared: 0, phase: "building", sel: null,
     mods: { dmg: { bolt: 1, mortar: 1, frost: 1, arc: 1 }, rate: { bolt: 1, mortar: 1, frost: 1, arc: 1 }, gdmg: 1, grate: 1, range: 1, splash: 1, slow: 0, chains: 0, crit: 0, cost: 1, interest: 0, bounty: 1, pierce: 0 },
-    taken: [], offered: [], rerolls: 0, speed: 1, paused: false, towers: new Map(), enemies: [], shots: [], fx: [], queue: [], spawnT: 0, waveOn: false, wave: 0 };
+    taken: [], offered: [], rerolls: 0, endless: !!endless, banked: 0, speed: 1, paused: false, towers: new Map(), enemies: [], shots: [], fx: [], queue: [], spawnT: 0, waveOn: false, wave: 0 };
   if (has("keystone")) offer("Keystone: choose a starting boon", true);
   else renderOverlay();
   renderAll();
@@ -139,11 +142,12 @@ function sell() { const t = R.towers.get(R.sel); if (!t) return; R.gold += Math.
 function startWave() {
   if (R.phase !== "building") return;
   R.phase = "wave"; R.wave = R.cleared + 1; R.queue = makeWave(R.wave); R.spawnT = 0.4; R.waveOn = true;
-  banner(R.wave === TOTAL_WAVES ? "Final wave!" : `Wave ${R.wave}`); renderAll();
+  banner(R.wave === TOTAL_WAVES && !R.endless ? "Final wave!" : R.endless && R.wave > TOTAL_WAVES ? `Endless wave ${R.wave}` : `Wave ${R.wave}`); renderAll();
 }
 function waveCleared() {
   R.cleared++;
-  if (R.cleared >= TOTAL_WAVES) return finish(true);
+  if (R.cleared >= TOTAL_WAVES && !R.endless) return finish(true);
+  if (R.endless && R.cleared === TOTAL_WAVES) banner("The Colossus falls! Endless continues...");
   const bonus = 20 + 5 * R.cleared, interest = Math.min(60, Math.floor(R.gold * M().interest));
   R.gold += bonus + interest;
   banner(interest ? `Wave cleared! +${bonus} gold, +${interest} interest` : `Wave cleared! +${bonus} gold`);
@@ -155,11 +159,15 @@ function pick(i) {
   if (c.apply) c.apply(R.mods); R.gold += c.gold; R.lives += c.lives; R.taken.push(c); R.offered = []; R.phase = "building"; renderOverlay(); renderAll();
 }
 function reroll() { if (R.rerolls <= 0) return; R.rerolls--; R.offered = drawCards(3, R.raresOnly); renderOverlay(); }
+function goEndless() { R.endless = true; R.winCounted = true; R.phase = "choosing"; offer("Endless mode: choose a boon", false); }
 function leak(n) { if (R.phase !== "wave" && R.phase !== "building") return; R.lives = Math.max(0, R.lives - n); buzz(40); if (R.lives === 0) finish(false); }
 function finish(won) {
   R.phase = won ? "won" : "lost"; R.sel = null;
-  R.shardsEarned = R.cleared * 2 + (won ? 30 : 0);
-  meta.shards += R.shardsEarned; meta.best = Math.max(meta.best, R.cleared); if (won) meta.wins++; saveMeta();
+  const total = R.cleared * 2 + (won || R.cleared >= TOTAL_WAVES ? 30 : 0);
+  R.shardsEarned = total - R.banked; R.banked = total;
+  meta.shards += R.shardsEarned; meta.best = Math.max(meta.best, Math.min(R.cleared, TOTAL_WAVES)); if (won || (R.endless && R.cleared >= TOTAL_WAVES && !R.winCounted)) { meta.wins++; R.winCounted = true; }
+  if (R.endless) meta.endless = Math.max(meta.endless, R.cleared);
+  saveMeta();
   renderOverlay(); renderAll();
 }
 
@@ -344,7 +352,7 @@ function bossBar() {
 }
 function renderHUD() {
   document.getElementById("hud").innerHTML = `<span class="stat">💰 ${R.gold}</span><span class="stat">❤️ ${R.lives}</span>
-    <span class="stat">🌊 ${Math.min(R.cleared + 1, TOTAL_WAVES)}/${TOTAL_WAVES}</span><span class="grow"></span>
+    <span class="stat">🌊 ${R.endless ? `${R.cleared + 1} ♾️` : `${Math.min(R.cleared + 1, TOTAL_WAVES)}/${TOTAL_WAVES}`}</span><span class="grow"></span>
     <button onclick="R.speed=R.speed>=3?1:R.speed+1;renderHUD()">${R.speed}×</button>
     <button onclick="R.paused=!R.paused;renderHUD();renderOverlay()">${R.paused ? "▶" : "❚❚"}</button>`;
 }
@@ -360,7 +368,7 @@ function renderPanel() {
     p.innerHTML = `<div class="row">${Object.entries(TOWERS).map(([k, T]) => `<button class="tb" data-k="${k}" onclick="build('${k}')"><i>${T.icon}</i>${T.short}<small>${buildCost(k)}💰</small></button>`).join("")}</div>
       <div class="muted" style="margin-top:6px;text-align:center">Tap a tower to build it here.</div>`;
   } else if (R.phase === "building") {
-    p.innerHTML = `<button class="gold" style="width:100%;padding:14px;font-size:17px" onclick="startWave()">${R.cleared + 1 === TOTAL_WAVES ? "⚔️ Start the final wave" : `⚔️ Start wave ${R.cleared + 1}`}</button>
+    p.innerHTML = `<button class="gold" style="width:100%;padding:14px;font-size:17px" onclick="startWave()">${R.cleared + 1 === TOTAL_WAVES && !R.endless ? "⚔️ Start the final wave" : `⚔️ Start wave ${R.cleared + 1}`}</button>
       <div class="muted" style="margin-top:8px;text-align:center">Tap an empty tile to build. ${R.taken.length ? `Boons: ${R.taken.map((c) => c.title).join(", ")}` : ""}</div>`;
   } else {
     p.innerHTML = `<div class="muted" style="text-align:center;padding-top:14px">Wave ${R.wave} in progress. You can still tap tiles to build and upgrade.</div>`;
@@ -379,7 +387,8 @@ function renderOverlay() {
     ov.style.display = "flex";
     ov.innerHTML = `<h1>🏰 RAMPART</h1><p class="muted" style="text-align:center;max-width:380px">Hold the gate for 12 waves. Build towers, pick a boon after every wave, and beat the Ashen Warden (wave 6) and the Hollow Colossus (wave 12).</p>
       <button class="gold wide" style="padding:16px;font-size:18px" onclick="newRun()">New run</button>
-      <p class="muted">Best: wave ${meta.best}/${TOTAL_WAVES} · Wins: ${meta.wins} · 💎 ${meta.shards} shards</p>
+      ${meta.wins ? `<button class="wide" onclick="newRun(true)">♾️ Endless run</button>` : `<p class="muted">Win once to unlock Endless mode.</p>`}
+      <p class="muted">Best: wave ${meta.best}/${TOTAL_WAVES} · Wins: ${meta.wins}${meta.endless ? ` · Endless best: wave ${meta.endless}` : ""} · 💎 ${meta.shards} shards</p>
       <h2>Relics</h2>${Object.entries(RELICS).map(([k, r]) => `<div class="card"><b>${r.name}</b><span class="muted">${r.detail}</span>
         <div style="margin-top:8px">${has(k) ? "✅ Owned" : `<button ${meta.shards < r.cost ? "disabled" : ""} onclick="buyRelic('${k}')">Buy · 💎 ${r.cost}</button>`}</div></div>`).join("")}
       <h2>Theme</h2><div class="themes">${Object.entries(THEMES).map(([k, t]) => `<button class="${meta.theme === k ? "on" : ""}" style="background:${t.tile};color:${t.accent}" onclick="meta.theme='${k}';saveMeta();renderOverlay()">${t.name}</button>`).join("")}</div>
@@ -394,8 +403,8 @@ function renderOverlay() {
   }
   if (R.phase === "won" || R.phase === "lost") {
     ov.style.display = "flex";
-    ov.innerHTML = `<h1>${R.phase === "won" ? "🏆 Victory!" : "💀 The gate fell"}</h1><p>${R.phase === "won" ? "The Hollow Colossus is dust." : `You cleared ${R.cleared} of ${TOTAL_WAVES} waves.`}</p>
-      <p>+💎 ${R.shardsEarned} shards</p><button class="gold wide" onclick="newRun()">Play again</button><button class="wide" onclick="R=null;renderOverlay()">Home</button>`;
+    ov.innerHTML = `<h1>${R.phase === "won" ? "🏆 Victory!" : "💀 The gate fell"}</h1><p>${R.phase === "won" ? "The Hollow Colossus is dust." : R.endless ? `Endless: you held for ${R.cleared} waves${R.cleared >= meta.endless ? " (best!)" : ""}.` : `You cleared ${R.cleared} of ${TOTAL_WAVES} waves.`}</p>
+      <p>+💎 ${R.shardsEarned} shards</p>${R.phase === "won" ? `<button class="gold wide" onclick="goEndless()">♾️ Keep going (Endless)</button>` : ""}<button class="${R.phase === "won" ? "" : "gold "}wide" onclick="newRun(${R.endless})">Play again</button><button class="wide" onclick="R=null;renderOverlay()">Home</button>`;
     return;
   }
   if (R.paused) { ov.style.display = "flex"; ov.innerHTML = `<h1>Paused</h1><button class="gold wide" onclick="R.paused=false;renderHUD();renderOverlay()">Resume</button><button class="wide" onclick="R=null;renderOverlay()">Abandon run</button>`; return; }
