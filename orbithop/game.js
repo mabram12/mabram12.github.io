@@ -21,26 +21,33 @@ const BG = Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random
 const PR = 9, SPEED = 560;
 let G = null, parts = [], playing = false;
 const rand = (a, b) => a + Math.random() * (b - a);
+// Course generation has its own RNG so the Daily Orbit is the same for everyone.
+let genR = Math.random;
+const grand = (a, b) => a + genR() * (b - a);
+function mulberry(a) { return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const dailySeed = () => { let h = 2166136261; for (const c of 'orbithop-' + today()) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h; };
 
 function addPlanet() {
   const last = G.planets[G.planets.length - 1], i = G.planets.length;
-  const r = rand(24, 44) - Math.min(8, i * 0.15);
-  const gap = rand(170, 215) + Math.min(70, i * 2.2);
-  let x; do { x = rand(r + 24, WW - r - 24); } while (last && Math.abs(x - last.x) < 40);
-  const p = { i, x, y: last ? last.y - gap : 0, r, w: (Math.random() < 0.5 ? -1 : 1) * (1.4 + Math.min(1.5, i * 0.045) + rand(0, 0.4)),
-    col: PLANET_COLS[i % PLANET_COLS.length], ring: Math.random() < 0.3, rocks: [], vx: 0 };
-  if (i >= 5 && Math.random() < Math.min(0.75, 0.25 + i * 0.02)) {
-    const n = i >= 20 && Math.random() < 0.5 ? 2 : 1, w = (Math.random() < 0.5 ? -1 : 1) * rand(0.8, 1.5);
-    for (let k = 0; k < n; k++) p.rocks.push({ a: rand(0, 6.28) + k * Math.PI, d: r + 30, w });
+  const r = grand(24, 44) - Math.min(8, i * 0.15);
+  const gap = grand(170, 215) + Math.min(70, i * 2.2);
+  let x; do { x = grand(r + 24, WW - r - 24); } while (last && Math.abs(x - last.x) < 40);
+  const p = { i, x, y: last ? last.y - gap : 0, r, w: (genR() < 0.5 ? -1 : 1) * (1.4 + Math.min(1.5, i * 0.045) + grand(0, 0.4)),
+    col: PLANET_COLS[i % PLANET_COLS.length], ring: genR() < 0.3, rocks: [], vx: 0 };
+  if (i >= 5 && genR() < Math.min(0.75, 0.25 + i * 0.02)) {
+    const n = i >= 20 && genR() < 0.5 ? 2 : 1, w = (genR() < 0.5 ? -1 : 1) * grand(0.8, 1.5);
+    for (let k = 0; k < n; k++) p.rocks.push({ a: grand(0, 6.28) + k * Math.PI, d: r + 30, w });
   }
-  if (i >= 14 && Math.random() < Math.min(0.6, 0.15 + (i - 14) * 0.02)) p.vx = (Math.random() < 0.5 ? -1 : 1) * rand(25, 55 + Math.min(40, i));
+  if (i >= 14 && genR() < Math.min(0.6, 0.15 + (i - 14) * 0.02)) p.vx = (genR() < 0.5 ? -1 : 1) * grand(25, 55 + Math.min(40, i));
   G.planets.push(p);
-  if (last && Math.random() < 0.6) { // a star somewhere between this planet and the last
-    const t = rand(0.35, 0.65); G.stars.push({ x: Math.max(20, Math.min(WW - 20, last.x + (x - last.x) * t + rand(-60, 60))), y: last.y + (p.y - last.y) * t, got: false });
+  if (last && genR() < 0.6) { // a star somewhere between this planet and the last
+    const t = grand(0.35, 0.65); G.stars.push({ x: Math.max(20, Math.min(WW - 20, last.x + (x - last.x) * t + grand(-60, 60))), y: last.y + (p.y - last.y) * t, got: false });
   }
 }
-function start() {
-  G = { planets: [], stars: [], score: 0, coins: 0, on: 0, a: -Math.PI / 2, fly: null, camY: 0, t: 0, dead: false, trail: [] };
+function start(daily) {
+  genR = daily === true ? mulberry(dailySeed()) : Math.random;
+  G = { daily: daily === true, planets: [], stars: [], score: 0, coins: 0, on: 0, a: -Math.PI / 2, fly: null, camY: 0, t: 0, dead: false, trail: [] };
   addPlanet(); G.planets[0].x = WW / 2; G.planets[0].y = H * 0.7; G.planets[0].r = 46; G.planets[0].w = 1.5; G.planets[0].rocks = [];
   for (let i = 0; i < 6; i++) addPlanet();
   G.camY = 0; parts = []; playing = true; show(null); hud();
@@ -62,8 +69,10 @@ function die() {
   if (G.dead) return;
   const pos = playerPos(); G.dead = true; burst(pos.x, pos.y, SKINS[meta.skin].col, 34, 300);
   if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
-  const nb = G.score > meta.best; meta.best = Math.max(meta.best, G.score); meta.coins += G.coins; meta.runs++; saveMeta();
-  setTimeout(() => { playing = false; $('final').textContent = G.score; $('overS').textContent = `${nb && G.score ? '🏆 New best! · ' : `Best ${meta.best} · `}⭐ +${G.coins} (total ${meta.coins})`; show('over'); }, 900);
+  const nb = !G.daily && G.score > meta.best; if (!G.daily) meta.best = Math.max(meta.best, G.score);
+  let dailyNote = '';
+  if (G.daily) { const d = store.get('daily', {}), prev = d[today()]; if (prev == null) { d[today()] = G.score; store.set('daily', d); dailyNote = 'Daily Orbit scored! · '; } else dailyNote = `Practice run (today's score: ${prev}) · `; } meta.coins += G.coins; meta.runs++; saveMeta();
+  setTimeout(() => { playing = false; $('final').textContent = G.score; $('overS').textContent = `${dailyNote}${nb && G.score ? '🏆 New best! · ' : `Best ${meta.best} · `}⭐ +${G.coins} (total ${meta.coins})`; $('share').style.display = G.daily ? '' : 'none'; $('again').onclick = () => start(G.daily); show('over'); }, 900);
 }
 function update(dt) {
   if (!G) return;
@@ -155,13 +164,16 @@ function title() {
     box.appendChild(el);
   });
   $('skinTip').textContent = `${SKINS[meta.skin].name} · ⭐ ${meta.coins} stars to spend`;
+  const dd = store.get('daily', {})[today()];
+  $('dailyBtn').textContent = dd != null ? `🌅 Daily Orbit · today ${dd} (practice)` : '🌅 Daily Orbit';
   $('best').textContent = meta.runs ? `Best ${meta.best} · ${meta.runs} runs` : '';
   show('title');
 }
-$('play').onclick = start; $('again').onclick = start; $('toTitle').onclick = title;
+$('play').onclick = () => start(false); $('dailyBtn').onclick = () => start(true);
+$('share').onclick = () => { const d = store.get('daily', {})[today()]; const t = `Orbit Hop Daily ${today()}: 🪐 ${d ?? G.score} planets\nhttps://mabram12.github.io/orbithop/`; (navigator.share ? navigator.share({ text: t }) : navigator.clipboard.writeText(t)).catch(() => {}); $('share').textContent = 'Shared!'; setTimeout(() => ($('share').textContent = 'Share daily score'), 1200); }; $('toTitle').onclick = title;
 cv.addEventListener('pointerdown', e => { e.preventDefault(); tap(); });
-addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); if (playing) tap(); else if ($('over').classList.contains('show')) start(); } });
+addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'ArrowUp') { e.preventDefault(); if (playing) tap(); else if ($('over').classList.contains('show')) start(G && G.daily); } });
 window.__oh = { get G() { return G; }, tap, start };
 // Demo planets behind the title screen
-start(); playing = false; title();
+start(false); playing = false; title();
 })();
