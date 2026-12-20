@@ -258,8 +258,13 @@ export function createFretboard(container) {
     while (lo <= hi) { const mid = (lo + hi) >> 1; if (arr.groups[mid].t <= beat + 1e-6) { ans = mid; lo = mid + 1; } else hi = mid - 1; }
     return ans;
   }
-  const pressPoint = (s, f) => {
-    const x = f > 0 ? fretX(f) - 0.32 * (fretX(f) - fretX(f - 1)) : 0;
+  let capo = 0;
+  const capoMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1, 6, 12), new THREE.MeshStandardMaterial({ color: 0x23252b, roughness: 0.4, metalness: 0.3 }));
+  capoMesh.visible = false;
+  scene.add(capoMesh);
+  const pressPoint = (s, f0) => {
+    const f = f0 > 0 ? f0 + capo : 0;
+    const x = f > 0 ? fretX(f) - 0.32 * (fretX(f) - fretX(f - 1)) : capo ? fretX(capo) : 0;
     return new THREE.Vector3(x, strY(x) + 0.32, strZ(s, x));
   };
 
@@ -282,7 +287,7 @@ export function createFretboard(container) {
         F.pressed = 1;
         F.playing = entries.some((e) => e.play);
       } else {
-        const f = Math.min(19, base + j - 1);
+        const f = Math.min(19, base + capo + j - 1);
         const x = fretX(f) - 0.4 * (fretX(f) - fretX(f - 1));
         F.target.set(x, strY(x) + 1.6, strZ(2.2, x));
         F.barre = null;
@@ -290,7 +295,7 @@ export function createFretboard(container) {
         F.playing = false;
       }
     }
-    const bx = fretX(Math.min(18, base + 1.2));
+    const bx = fretX(Math.min(18, base + capo + 1.2));
     palmPos.set(bx, -2.0, -halfWidth(bx) - 1.6);
     // ghosts for the next group
     ghosts.forEach((m) => (m.visible = false));
@@ -312,7 +317,7 @@ export function createFretboard(container) {
     for (const n of g.notes) {
       const S = strings[n.s];
       S.amp = n.role === 'melody' ? 0.16 : 0.11;
-      S.uni.uStart.value = n.f > 0 ? fretX(n.f) / SCALE : 0;
+      S.uni.uStart.value = n.f + capo > 0 ? fretX(n.f + capo) / SCALE : 0;
       S.glow = 1;
       const P = pickSprites[n.s];
       P.sp.material.map = pickTex[n.pluck] || pickTex.p;
@@ -325,6 +330,13 @@ export function createFretboard(container) {
     setArrangement(a) {
       arr = a;
       lastGroup = -1;
+      capo = a.capo || 0;
+      if (capo) {
+        const x = fretX(capo) - 0.35 * (fretX(capo) - fretX(capo - 1));
+        const hw = halfWidth(x) + 0.4;
+        capsuleBetween(capoMesh, new THREE.Vector3(x, strY(x) + 0.35, -hw), new THREE.Vector3(x, strY(x) + 0.35, hw));
+        capoMesh.visible = true;
+      } else capoMesh.visible = false;
       follow = true;
       setTargets(0);
       for (let j = 1; j <= 4; j++) fingers[j].pos.copy(fingers[j].target);
@@ -345,7 +357,7 @@ export function createFretboard(container) {
         lastBeat = beat;
         if (follow) {
           const g = arr.groups[Math.max(0, gi)];
-          const want = Math.min(34, Math.max(11, fretX(Math.max(1, g ? g.base : 1)) + (view === 'close' ? 4 : 9)));
+          const want = Math.min(34, Math.max(11, fretX(Math.max(1, (g ? g.base : 1) + capo)) + (view === 'close' ? 4 : 9)));
           camX += (want - camX) * Math.min(1, dt * 1.5);
           const c = state.controls;
           const dx = camX - c.target.x;

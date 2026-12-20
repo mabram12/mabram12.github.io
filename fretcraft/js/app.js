@@ -11,7 +11,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('fretcraft.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('fretcraft.' + k, JSON.stringify(v)); } catch { /* storage full or blocked */ } },
 };
-const prefs = Object.assign({ level: 0, speed: 0.8, fingers: true, view: 'player', metronome: false, loop: false, sound: true }, store.get('prefs', {}));
+const prefs = Object.assign({ capo: true, level: 0, speed: 0.8, fingers: true, view: 'player', metronome: false, loop: false, sound: true }, store.get('prefs', {}));
 const savePrefs = () => store.set('prefs', prefs);
 let favs = new Set(store.get('favs', []));
 let recordings = store.get('recordings', []).map(unpackSong);
@@ -110,7 +110,10 @@ $('#levels').addEventListener('click', (e) => {
 
 function renderStats(a) {
   const st = a.stats;
-  $('#stats').innerHTML = `<span>Key <b>${a.key}</b>${a.transpose ? ` (moved ${a.transpose > 0 ? 'up' : 'down'} ${Math.abs(a.transpose)} semitones)` : ''}</span>
+  const moved = a.transpose % 12 !== 0;
+  $('#stats').innerHTML = (a.capo
+    ? `<span><b>Capo ${a.capo}</b>, chord shapes in <b>${a.key}</b>, sounds in ${a.soundKey} like the original</span>`
+    : `<span>Key <b>${a.key}</b>${moved ? ' (moved from the original key; turn on Capo to keep it)' : ''}</span>`) + `
     <span>Chords <b>${st.chords.join(' · ')}</b></span><span>Up to fret <b>${st.maxFret}</b></span>
     <span><b>${st.notes}</b> notes · <b>${st.perBar}</b> per bar</span><span>Position shifts <b>${st.shifts}</b></span>`;
 }
@@ -164,7 +167,7 @@ async function runAnalysis(song, animate) {
     for (let i = 0; i < steps.length; i++) {
       lis[i].className = 'doing';
       await new Promise((r) => setTimeout(r, 260));
-      if (i === 3) for (let l = 0; l < 3; l++) arrs[l] = arrange(song, l);
+      if (i === 3) for (let l = 0; l < 3; l++) arrs[l] = arrange(song, l, { capo: prefs.capo });
       if (i === 3) steps[i][1] = arrs.map((a) => `${a.levelName} in <b>${a.key}</b>`).join(', ');
       if (i === 4) steps[i][1] = arrs.map((a) => `<b>${a.stats.notes}</b>`).join(' / ') + ' notes';
       if (i === 5) steps[i][1] = 'highest fret ' + arrs.map((a) => `<b>${a.stats.maxFret}</b>`).join(' / ');
@@ -172,13 +175,13 @@ async function runAnalysis(song, animate) {
       lis[i].innerHTML = steps[i][0] + (steps[i][1] ? ': ' + steps[i][1] : '');
     }
     await new Promise((r) => setTimeout(r, 350));
-  } else for (let l = 0; l < 3; l++) arrs[l] = arrange(song, l);
+  } else for (let l = 0; l < 3; l++) arrs[l] = arrange(song, l, { capo: prefs.capo });
   const k = detectKey(song.melody.map((n) => ({ midi: n.midi, dur: n.d })));
   box.innerHTML = `<div class="summary">
     <span><span class="k">Original key</span><span class="v">${['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'][k.tonic]} ${k.mode}</span></span>
     <span><span class="k">Metre</span><span class="v">${song.beatsPerBar}/4 · ${song.bpm} bpm</span></span>
     <span><span class="k">Melody</span><span class="v">${song.melody.length} notes</span></span>
-    <span><span class="k">Arranged in</span><span class="v">${arrs.map((a) => a.key.replace(' major', '').replace(' minor', 'm')).join(' / ')}</span></span>
+    <span><span class="k">Shapes per level</span><span class="v">${arrs.map((a) => a.key.replace(' major', '').replace(' minor', 'm') + (a.capo ? ` capo ${a.capo}` : '')).join(' / ')}</span></span>
     ${song.recorded ? '<span class="muted fine">From your recording, so expect some rough edges.</span>' : ''}
     <button class="btn small redo" id="redo">Show analysis</button></div>`;
   $('#redo').onclick = () => runAnalysis(song, true);
@@ -245,6 +248,9 @@ function bindToggle(id, key, apply) {
 bindToggle('#t-loop', 'loop', (v) => (player.loop = v));
 bindToggle('#t-metro', 'metronome', (v) => { player.metronome = v; if (player.playing) player.seek(player.now()); });
 bindToggle('#t-sound', 'sound', (v) => { player.muted = !v; });
+bindToggle('#t-capo', 'capo', () => {
+  if (current && current.arrs) { current.arrs = [0, 1, 2].map((l) => arrange(current.song, l, { capo: prefs.capo })); setLevel(current.level); }
+});
 bindToggle('#t-fingers', 'fingers', () => { if (current && current.arrs) setLevel(current.level); });
 $('#views').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -346,7 +352,7 @@ async function analyseBlob(blob, name, meta = {}) {
     const keyName = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'][song.tonic] + ' ' + song.mode;
     modal.step(2, 'done', `<b>${song.bpm} bpm</b>, <b>${keyName}</b>, ${song.melody.length} melody notes, ${song.chords.length} chords`);
     modal.step(3);
-    for (let l = 0; l < 3; l++) arrange(song, l);
+    for (let l = 0; l < 3; l++) arrange(song, l, { capo: prefs.capo });
     modal.step(3, 'done');
     recordings = [song, ...recordings.filter((r) => r.id !== song.id)].slice(0, 20);
     store.set('recordings', recordings.map(packSong));

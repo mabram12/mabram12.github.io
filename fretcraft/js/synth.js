@@ -6,9 +6,10 @@ function pluckBuffer(ctx, midi) {
   if (cache.has(keyName)) return cache.get(keyName);
   const sr = ctx.sampleRate;
   const f = 440 * 2 ** ((midi - 69) / 12);
-  const exact = sr / f - 0.5;
+  // The two-point average reads the newer neighbour, so the loop period is N - 0.5 samples.
+  const exact = sr / f + 0.5;
   const N = Math.max(2, Math.round(exact));
-  const rate = (N + 0.5) / (sr / f);
+  const rate = (N - 0.5) / (sr / f);
   const T = 3.2 - ((midi - 40) / 40) * 1.6; // seconds to -60 dB
   const rho = Math.pow(10, -3 / (T * f)); // per period
   const len = Math.floor(sr * Math.min(3.5, T + 0.3));
@@ -137,7 +138,7 @@ export class Player {
     const horizon = this.now() + 0.15 / this.spb + 0.1;
     while (this.cursor < this.notes.length && this.notes[this.cursor].t < Math.min(horizon, this.length)) {
       const n = this.notes[this.cursor++];
-      if (!this.muted) this.pluck(n.midi, this.timeOf(n.t), n.role, n.d * this.spb);
+      if (!this.muted) this.pluck(n.sound ?? n.midi, this.timeOf(n.t), n.role, n.d * this.spb);
     }
     if (this.metronome) {
       while (this.nextClick < Math.min(horizon, this.length)) {

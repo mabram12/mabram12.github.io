@@ -16,7 +16,7 @@ const key6 = (t) => Math.round(t * 1000);
 const transposeChord = (c, k) => c && { root: (c.root + k + 120) % 12, quality: c.quality, pcs: c.pcs.map((p) => (p + k + 120) % 12) };
 export const usesFlats = (tonic, mode) => [5, 10, 3, 8, 1].includes(mode === 'minor' ? (tonic + 3) % 12 : tonic);
 
-export function chooseKey(song, L) {
+export function chooseKey(song, L, opts = {}) {
   const tonics = song.mode === 'minor' ? L.keysMin : L.keysMaj;
   const lo = Math.min(...song.melody.map((n) => n.midi));
   const hi = Math.max(...song.melody.map((n) => n.midi));
@@ -28,6 +28,7 @@ export function chooseKey(song, L) {
       const a = lo + k, b = hi + k;
       if (a < 40 || b > 64 + L.maxFret) continue;
       let score = idx * 0.4;
+      if (opts.capo !== false) { const c = (((-k % 12) + 12) % 12); score += c > 7 ? 4 : c * 0.25; }
       score += a < 55 ? 30 + (55 - a) * 4 : a < 57 ? (57 - a) * 2 : 0;
       score += b > L.hi ? (b - L.hi) * 3 : 0;
       score += Math.abs((a + b) / 2 - L.center) * 0.25;
@@ -56,9 +57,9 @@ function findAt(list, t) {
   return ans;
 }
 
-export function arrange(song, levelIdx) {
+export function arrange(song, levelIdx, opts = {}) {
   const L = LEVELS[levelIdx];
-  const { k, tonic } = chooseKey(song, L);
+  const { k, tonic } = chooseKey(song, L, opts);
   const B = song.beatsPerBar;
   const flats = usesFlats(tonic, song.mode);
   const melody = song.melody
@@ -165,6 +166,7 @@ export function arrange(song, levelIdx) {
     if (mi >= 0) {
       const p = mPos[mi];
       ctx.melString = p.s;
+      ctx.melMidi = melody[mi].midi;
       if (shape && p.f > 0 && shape.frets[p.s] !== p.f) {
         const hp = shape.minFret;
         if (!(p.f >= hp - 1 && p.f <= Math.max(shape.maxFret, hp + 3))) {
@@ -175,13 +177,16 @@ export function arrange(song, levelIdx) {
     }
     return ctx;
   }
-  function pick(pcs, strings, ctx, busy) {
+  // Intervals that sound like a wrong note against the melody: minor 2nd / major 7th.
+  const clashes = (a, b) => { const d = (((a - b) % 12) + 12) % 12; return d === 1 || d === 11; };
+  function pick(pcs, strings, ctx, busy, avoidClash = true) {
     let best = null;
     strings.forEach((s, si) => {
       if (busy.has(s) || s <= ctx.melString) return;
       pcs.forEach((pc, pi) => {
         const consider = (f, extra) => {
           if (f < 0 || f > L.maxFret || pitchAt(s, f) % 12 !== pc) return;
+          if (avoidClash && ctx.melMidi !== undefined && clashes(pitchAt(s, f), ctx.melMidi)) return;
           const c = si * 0.6 + pi + extra;
           if (!best || c < best.c) best = { s, f, c };
         };
@@ -204,13 +209,13 @@ export function arrange(song, levelIdx) {
     if (p.role === 'bass') {
       let n;
       if (p.which === 'root') {
-        n = pick([root], [6, 5, 4], ctx, busy) || pick([root, fifth], [6, 5, 4, 3], ctx, busy);
+        n = pick([root], [6, 5, 4], ctx, busy, false) || pick([root, fifth], [6, 5, 4, 3], ctx, busy, false);
         if (n) lastRootString.set(seg, n.s);
       } else {
         const rs = lastRootString.get(seg);
         const b2 = new Set(busy);
         if (rs) b2.add(rs);
-        n = pick([fifth, third, root], [4, 5, 6], ctx, b2) || pick([root], [6, 5, 4], ctx, busy);
+        n = pick([fifth, third, root], [4, 5, 6], ctx, b2) || pick([root], [6, 5, 4], ctx, busy, false);
       }
       if (n) notes.push({ t: p.t, d: 1, s: n.s, f: n.f, midi: pitchAt(n.s, n.f), role: 'bass' });
     } else if (p.role === 'dyad') {
@@ -297,10 +302,16 @@ export function arrange(song, levelIdx) {
 
   const length = Math.ceil(Math.max(song.length, ...notes.map((n) => n.t + 0.01)) / B - EPS) * B;
   const keyLabel = pcName(tonic, flats) + (song.mode === 'minor' ? ' minor' : ' major');
+  // A capo lets the easy shapes sound in the song's own key.
+  let capo = opts.capo === false ? 0 : (((-k % 12) + 12) % 12);
+  if (capo > 7) capo = 0;
+  for (const n of notes) n.sound = n.midi + capo;
+  const soundTonic = (tonic + capo) % 12;
+  const soundKey = pcName(soundTonic, usesFlats(soundTonic, song.mode)) + (song.mode === 'minor' ? ' minor' : ' major');
   const chordNames = [...new Set(segs.filter((s) => s.chord).map((s) => s.name))];
   const hardChords = chordNames.filter((nm) => { const sg = segs.find((s) => s.name === nm); return sg.shape.hard; });
   return {
-    level: levelIdx, levelName: L.name, blurb: L.blurb, transpose: k, key: keyLabel, flats,
+    level: levelIdx, levelName: L.name, blurb: L.blurb, transpose: capo ? k + capo : k, key: keyLabel, flats, capo, soundKey,
     bpm: song.bpm, beatsPerBar: B, length, notes, groups,
     chords: segs.filter((s) => s.chord).map((s) => ({ t: s.t, d: s.d, name: s.name, shape: s.shape })),
     stats: {
@@ -317,7 +328,7 @@ export function asciiTab(song, arr) {
   const perLine = B === 3 ? 4 : 4;
   const cell = 2; // characters per eighth-note
   const bars = arr.length / B;
-  const lines = [`${song.title} - ${song.artist}`, `Fretcraft ${arr.levelName} arrangement in ${arr.key}, ${arr.bpm} bpm, ${B}/4`, ''];
+  const lines = [`${song.title} - ${song.artist}`, `Fretcraft ${arr.levelName} arrangement: ${arr.capo ? `capo ${arr.capo}, ` : ''}chord shapes in ${arr.key}${arr.capo ? ` (sounds in ${arr.soundKey})` : ''}, ${arr.bpm} bpm, ${B}/4`, ''];
   for (let b0 = 0; b0 < bars; b0 += perLine) {
     const b1 = Math.min(bars, b0 + perLine);
     const width = (b1 - b0) * (B * 2 * cell + 1) + 1;
