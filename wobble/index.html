@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wobble: the hum telephone</title>
+<meta name="description" content="A pass-the-phone party game. Copy the hum you hear, pass it on, and watch the tune wobble.">
+<meta name="theme-color" content="#1b1035">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wobble">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root { --bg1:#1b1035; --bg2:#3a1258; --txt:#fff; --sub:rgba(255,255,255,.66); --card:rgba(255,255,255,.08); --c:#ff5d8f }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent }
+html { background:#2a1146 }
+body { margin:0; min-height:100vh; color:var(--txt); font:17px/1.4 -apple-system,system-ui,"Segoe UI",sans-serif; background:linear-gradient(160deg,var(--bg1),var(--bg2)) }
+main { max-width:560px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 48px) 18px calc(env(safe-area-inset-bottom) + 30px) }
+h1 { font-size:30px; margin:8px 0 6px } h2 { margin:10px 0 }
+button { font:700 17px -apple-system,system-ui,sans-serif; border:0; border-radius:16px; padding:13px 18px; background:#ff5d8f; color:#fff; cursor:pointer }
+button:active { transform:scale(.97) } button:disabled { opacity:.35 }
+button.big { width:100%; padding:18px; font-size:20px; margin:14px 0 6px; box-shadow:0 8px 24px rgba(0,0,0,.25) }
+button.ghost { background:transparent; color:#ffd1e1; display:block; margin:8px auto } button.gray { background:rgba(255,255,255,.14) }
+button.back { background:transparent; padding:6px 0; color:var(--sub) }
+.small { color:var(--sub); font-size:14px } .sec { text-transform:uppercase; font-size:12.5px; letter-spacing:.5px; color:var(--sub); margin:20px 2px 8px }
+.err { color:#ffb4b4; margin:8px 0; min-height:1px }
+.hero { text-align:center; padding:40px 0 20px }
+.logo { font-size:64px; font-weight:900; letter-spacing:2px } .logo span { display:inline-block; animation:wob 1.6s ease-in-out infinite }
+@keyframes wob { 0%,100% { transform:translateY(0) rotate(0) } 25% { transform:translateY(-8px) rotate(-6deg) } 75% { transform:translateY(5px) rotate(5deg) } }
+.tag { color:var(--sub); font-size:18px; margin:14px 10px } .stats { text-align:center; color:var(--sub); font-size:14px; margin-top:20px }
+.how li { margin:8px 0 } .card { background:var(--card); border-radius:16px; padding:12px 14px; margin:10px 0 } .card p { margin:4px 0 0; color:var(--sub); font-size:15px }
+.modes { display:grid; grid-template-columns:repeat(3,1fr); gap:8px } .mode { background:var(--card); display:flex; flex-direction:column; align-items:center; gap:4px; font-size:14px; padding:12px 4px }
+.mode span { font-size:26px } .mode.on { background:#ff5d8f }
+.seg { display:flex; background:var(--card); border-radius:12px; padding:3px } .seg button { flex:1; background:transparent; padding:9px; font-size:15px; border-radius:10px } .seg button.on { background:rgba(255,255,255,.22) }
+.prow { display:flex; align-items:center; gap:10px; background:var(--card); border-radius:14px; padding:4px 6px 4px 14px; margin:6px 0 }
+.prow input { flex:1; min-width:0; background:transparent; border:0; color:#fff; font:17px -apple-system,system-ui,sans-serif; padding:10px 0; outline:none }
+.dot { width:12px; height:12px; border-radius:50%; flex:none } .x { background:transparent; color:var(--sub); padding:8px 10px }
+.pass { text-align:center; padding-top:30px } .step { color:var(--sub); font-size:14px; text-align:center; margin-bottom:8px }
+.pass-name { font-size:24px; margin:40px 0 10px } .pass-name b { font-size:46px; color:var(--c) }
+.turn { text-align:center } .brief { font-size:18px; margin:8px 6px 18px } .sab { color:#ffd166; font-weight:800 }
+.listen { background:rgba(255,255,255,.16); font-size:22px; padding:18px 30px; border-radius:40px; margin-bottom:6px }
+.secret { background:var(--card); border-radius:16px; padding:14px; font-size:15px } .secret b { display:block; font-size:24px; margin:6px 0; color:#ffd166 }
+#live { width:100%; height:120px; background:rgba(0,0,0,.2); border-radius:16px; margin:18px 0 12px }
+.rec { width:180px; height:180px; border-radius:50%; background:var(--c); font-size:19px; display:inline-flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; box-shadow:0 0 0 0 var(--c) }
+.rec span { width:26px; height:26px; border-radius:50%; background:#fff } .rec.on { animation:pulse 1.2s infinite } .rec.on span { border-radius:5px }
+@keyframes pulse { 0% { box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 70%,transparent) } 100% { box-shadow:0 0 0 30px transparent } }
+.roll { width:100%; height:auto; background:rgba(0,0,0,.22); border-radius:12px; display:block }
+.row { display:flex; gap:10px; margin:14px 0 } .row button { flex:1 }
+.vote { display:grid; gap:10px; margin:18px 0 } .vote button { padding:16px; font-size:18px; background:rgba(255,255,255,.14) }
+.banner { border-radius:16px; padding:14px; margin:10px 0; font-size:17px } .banner.good { background:rgba(61,220,151,.22) } .banner.bad { background:rgba(255,93,143,.22) }
+.drift { text-align:center; margin:14px 0 } .big-num { font-size:58px; font-weight:900 }
+.chain { margin:12px 0 } .link { background:var(--card); border-radius:16px; padding:10px 12px; margin:10px 0; border:2px solid transparent; transition:.2s }
+.link.now { border-color:var(--c); transform:scale(1.02) } .lhead { display:flex; align-items:center; gap:8px; margin-bottom:6px } .lhead b { flex:1; color:var(--c) }
+.pill { background:rgba(255,255,255,.14); border-radius:999px; padding:2px 9px; font-size:13px; font-weight:700 } .mini { padding:6px 12px; background:rgba(255,255,255,.14); border-radius:10px; font-size:14px }
+.awards { display:grid; grid-template-columns:1fr 1fr; gap:10px } .awards .card { margin:0; font-size:15px }
+.board .brow { display:flex; gap:12px; align-items:center; background:var(--card); border-radius:14px; padding:12px 16px; margin:8px 0; font-size:18px } .brow b { flex:1 }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="pitch.js"></script>
+<script src="songs.js"></script>
+<script src="app.js"></script>
+<script src="/nav.js" data-mode="float" defer></script>
+</body>
+</html>
