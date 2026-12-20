@@ -3,6 +3,7 @@ import { LANGS, langName, translateLines, translateText, defaultTarget } from '.
 import { spotifyTrackId, youtubeId, spotifySource, youtubeSource, audioSource, clockSource, oembedTitle } from './sources.js';
 import { DEMOS, demoSong } from './demo.js';
 import { readTags } from './id3.js';
+import { makeYouTubeSearch } from './ytsearch.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -150,12 +151,71 @@ function handleLink(str) {
   return true;
 }
 
+// ---- YouTube search inside the app (official YouTube Data API; needs a free key) ----
+const yts = makeYouTubeSearch(P);
+const yt = { q: '', results: null, loading: false, error: '', setup: false };
+const cleanVideoTitle = (t) => t.replace(/\s*[([][^)\]]*(official|video|audio|lyric|visuali[sz]er|hd|4k|remaster|mv)[^)\]]*[)\]]/gi, '').replace(/\s+/g, ' ').trim();
+function renderYt() {
+  const q = yt.q;
+  const box = $('#yt');
+  box.hidden = !q && !yt.setup;
+  if (box.hidden) return;
+  let html = `<div class="yt-head"><h2>On YouTube</h2>
+    ${yt.results || yt.error || yt.loading ? '' : `<button class="btn small" id="yt-go" type="button">Search YouTube for “${esc(q)}”</button>`}
+    ${yt.loading ? '<span class="muted">Searching YouTube…</span>' : ''}
+    ${yts.userKey() ? '<button class="linkish" id="yt-key" type="button">Change key</button>' : ''}</div>`;
+  if (yt.setup) {
+    html += `<div class="yt-setup">
+      ${yt.error ? `<p class="warn">${esc(yt.error)}</p>` : ''}<p><b>One-time setup.</b> YouTube only lets apps search with a free API key, so Versa needs one before it can search.</p>
+      <ol class="fine">
+        <li>Open <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a> in Google Cloud (sign in with any Google account) and tap <b>Enable</b>.</li>
+        <li>Go to <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credentials</a>, then <b>Create credentials › API key</b>.</li>
+        <li>Optional but safer: under the key's restrictions choose <b>Websites</b> and add <code>${esc(location.origin)}/*</code>.</li>
+        <li>Copy the key and paste it here. It stays in this browser only.</li>
+      </ol>
+      <div class="yt-keyrow"><input id="yt-keyin" type="text" placeholder="Paste your API key (starts with AIza)" autocomplete="off" spellcheck="false" value="${esc(yts.userKey() ? yts.getKey() : '')}">
+      <button class="btn small primary" id="yt-save" type="button">Save</button>${yts.userKey() ? '<button class="btn small" id="yt-del" type="button">Remove</button>' : ''}</div>
+      <p class="fine muted">Free allowance: about 100 searches a day. You can always paste a YouTube link instead.</p>
+    </div>`;
+  } else if (yt.error) html += `<p class="muted">${esc(yt.error)}</p>`;
+  else if (yt.results) {
+    html += yt.results.length ? `<div class="yt-list">${yt.results.map((r) => `<button class="yt-item" type="button" data-id="${r.id}" data-title="${esc(r.title)}">
+      <span class="yt-thumb"><img loading="lazy" alt="" src="${esc(r.thumb)}">${r.duration ? `<span class="yt-dur">${r.duration}</span>` : ''}</span>
+      <span class="yt-meta"><b>${esc(r.title)}</b><span class="muted fine">${esc(r.channel)}</span></span></button>`).join('')}</div>`
+      : '<p class="muted">No playable videos found. Try other words.</p>';
+  }
+  box.innerHTML = html;
+}
+async function runYt(q, ask) {
+  yt.q = q; yt.results = null; yt.error = '';
+  if (!yts.hasKey()) { yt.setup = !!ask; renderYt(); return; }
+  yt.setup = false; yt.loading = true; renderYt();
+  try { yt.results = await yts.search(q); } catch (e) { yt.error = e.message; if (e.status === 400) yt.setup = true; }
+  yt.loading = false; renderYt();
+}
+$('#yt').addEventListener('click', (e) => {
+  const t = e.target;
+  if (t.closest('#yt-go')) { runYt(yt.q, true); return; }
+  if (t.closest('#yt-key')) { yt.setup = !yt.setup; renderYt(); return; }
+  if (t.closest('#yt-save')) { const k = $('#yt-keyin').value.trim(); if (!/^AIza[0-9A-Za-z_-]{30,}$/.test(k)) { toast('That doesn’t look like an API key. It starts with AIza.'); return; } yts.setKey(k); runYt(yt.q, true); return; }
+  if (t.closest('#yt-del')) { yts.setKey(''); yt.results = null; renderYt(); return; }
+  const it = t.closest('.yt-item');
+  if (it) {
+    const g = guessTitle(cleanVideoTitle(it.dataset.title));
+    const song = newSong({ id: 'youtube-' + it.dataset.id, source: { kind: 'youtube', id: it.dataset.id }, title: g.title || '', artist: g.artist || '' });
+    saveSongs(true);
+    $('#q').value = '';
+    go(song.id);
+  }
+});
+
 $('#search-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const q = $('#q').value.trim();
   if (!q) return;
   if (handleLink(q)) { $('#q').value = ''; return; }
   searchText(q);
+  runYt(q, false);
 });
 $('#q').addEventListener('paste', (e) => {
   const t = (e.clipboardData || window.clipboardData).getData('text');

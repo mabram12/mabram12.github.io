@@ -24,7 +24,7 @@
     <p>Bring a song from Spotify, YouTube or your own files. Versa finds the lyrics and shows what every line means, live, as the song plays.</p>
     <form class="search" id="search-form">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>
-      <input id="q" type="search" placeholder="Song and artist, or paste a Spotify or YouTube link" autocomplete="off" aria-label="Search songs or paste a link">
+      <input id="q" type="search" placeholder="Song and artist (searches lyrics and YouTube), or paste a link" autocomplete="off" aria-label="Search songs or paste a link">
       <button class="btn primary small" type="submit">Go</button>
     </form>
     <div class="actions">
@@ -35,6 +35,7 @@
     </div>
   </section>
   <section id="results" class="results" aria-live="polite"></section>
+  <section id="yt" class="yt" hidden aria-live="polite"></section>
   <section id="mine" class="songlist"></section>
   <footer class="foot">Lyrics come from <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a>, an open lyrics database. Translations by Google Translate. Your songs and audio files stay in this browser.</footer>
 </main>
