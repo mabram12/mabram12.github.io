@@ -161,29 +161,105 @@ export function createFretboard(container) {
     strings[s] = { mesh, mat, uni, len, amp: 0, glow: 0 };
   }
 
-  // fretting-hand fingers: tip sphere + finger capsule + number label + barre bar
+  // fretting hand: see-through skin (palm, thumb, 3-joint fingers) with a coloured fingertip pad,
+  // number label and barre bar per finger. The skin draws a depth pre-pass first, so overlapping
+  // parts read as one smooth, evenly transparent hand instead of stacked layers.
+  const SKIN = 0xf0c4a2;
+  const skinMat = new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.5, emissive: SKIN, emissiveIntensity: 0.22, transparent: true, opacity: 0.58, depthWrite: false, depthFunc: THREE.LessEqualDepth });
+  const depthMat = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, depthWrite: true });
+  const skinParts = [];
+  function skinMesh(geo) {
+    const m = new THREE.Mesh(geo, skinMat); m.renderOrder = 6;
+    const d = new THREE.Mesh(geo, depthMat); d.renderOrder = 5;
+    scene.add(d, m);
+    const part = { m, d, set(fn) { fn(m); d.position.copy(m.position); d.quaternion.copy(m.quaternion); d.scale.copy(m.scale); } };
+    skinParts.push(part);
+    return part;
+  }
+  const UP = new THREE.Vector3(0, 1, 0);
+  function segBetween(part, a, b) {
+    part.set((m) => {
+      const dir = new THREE.Vector3().subVectors(b, a); const len = Math.max(0.01, dir.length());
+      m.position.copy(a).addScaledVector(dir, 0.5);
+      m.quaternion.setFromUnitVectors(UP, dir.multiplyScalar(1 / len));
+      m.scale.set(1, len, 1);
+    });
+  }
+  const ballAt = (part, p) => part.set((m) => m.position.copy(p));
+  const RAD = { 1: 0.36, 2: 0.37, 3: 0.35, 4: 0.3 };
   const fingers = {};
-  const capGeo = new THREE.CapsuleGeometry(0.27, 1, 6, 12);
-  capGeo.translate(0, 0, 0);
   for (let j = 1; j <= 4; j++) {
     const color = new THREE.Color(FINGER_COLORS[j]);
     const tipMat = new THREE.MeshStandardMaterial({ color, roughness: 0.35, emissive: color, emissiveIntensity: 0.15 });
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.36, 24, 16), tipMat);
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xe8b996, roughness: 0.6, transparent: true, opacity: 0.55 });
-    const seg = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 1, 6, 12), skinMat);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.27, 24, 16), tipMat);
+    tip.scale.set(1, 0.7, 1);
+    const r = RAD[j], rr = [r, r * 0.9, r * 0.82, r * 0.74];
+    const segs = [0, 1, 2].map((i) => skinMesh(new THREE.CylinderGeometry(rr[i + 1], rr[i], 1, 14, 1, true)));
+    const joints = [0, 1, 2, 3].map((i) => skinMesh(new THREE.SphereGeometry(rr[i] * (i === 0 ? 1.1 : 1.0), 16, 12)));
     const bar = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 1, 6, 12), tipMat);
     bar.visible = false;
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture(String(j), '#0b0d12', FINGER_COLORS[j]), transparent: true, depthTest: false }));
     label.scale.set(0.85, 0.85, 1);
     label.renderOrder = 10;
-    scene.add(tip, seg, bar, label);
+    scene.add(tip, bar, label);
     const start = new THREE.Vector3(fretX(j) - 0.5, 2, -1);
-    fingers[j] = { tip, seg, bar, label, tipMat, pos: start.clone(), target: start.clone(), barre: null, pressed: 0 };
+    fingers[j] = { tip, segs, joints, bar, label, tipMat, pos: start.clone(), target: start.clone(), barre: null, pressed: 0 };
   }
-  const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshStandardMaterial({ color: 0xe8b996, roughness: 0.6, transparent: true, opacity: 0.35 }));
-  palm.scale.set(2.6, 1.3, 1.6);
-  scene.add(palm);
+  // palm: a flattened ellipsoid hanging below the knuckles, plus wrist and a thumb behind the neck
+  const palm = skinMesh(new THREE.SphereGeometry(1, 28, 20));
+  const wrist = skinMesh(new THREE.CylinderGeometry(0.95, 0.85, 1, 20, 1, true));
+  const thumbSegs = [skinMesh(new THREE.CylinderGeometry(0.3, 0.38, 1, 14, 1, true)), skinMesh(new THREE.CylinderGeometry(0.27, 0.3, 1, 14, 1, true))];
+  const thumbJoints = [skinMesh(new THREE.SphereGeometry(0.38, 16, 12)), skinMesh(new THREE.SphereGeometry(0.3, 16, 12)), skinMesh(new THREE.SphereGeometry(0.27, 16, 12))];
   const palmPos = new THREE.Vector3(4, -1.6, -halfWidth(4) - 1.3);
+  const handX = { v: 4 };
+  const bez = (p0, p1, p2, p3, t) => {
+    const u = 1 - t;
+    return new THREE.Vector3()
+      .addScaledVector(p0, u * u * u).addScaledVector(p1, 3 * u * u * t).addScaledVector(p2, 3 * u * t * t).addScaledVector(p3, t * t * t);
+  };
+  function poseHand(k) {
+    let mx = 0; for (let j = 1; j <= 4; j++) mx += fingers[j].pos.x; mx /= 4;
+    handX.v += (mx - handX.v) * Math.min(1, k * 0.6);
+    const hx = handX.v, hw = halfWidth(hx);
+    const knuckles = {};
+    // knuckles sit in an even row but lean towards their own fingertip, so stretches spread the hand
+    let kmin = Infinity, kmax = -Infinity;
+    for (let j = 1; j <= 4; j++) {
+      const x = (hx + (j - 2.5) * 0.85) * 0.5 + fingers[j].pos.x * 0.5;
+      knuckles[j] = new THREE.Vector3(x, -0.35 - Math.abs(j - 2.5) * 0.1, -hw - 1.05);
+      kmin = Math.min(kmin, x); kmax = Math.max(kmax, x);
+    }
+    for (let j = 2; j <= 4; j++) knuckles[j].x = Math.max(knuckles[j].x, knuckles[j - 1].x + 0.62);
+    kmax = Math.max(kmax, knuckles[4].x);
+    // palm: knuckle row on its top edge, hanging down and away from the neck
+    const down = new THREE.Vector3(0, -1, -0.6).normalize();
+    const kc = new THREE.Vector3((kmin + kmax) / 2, -0.45, -hw - 1.05);
+    const pc = kc.clone().addScaledVector(down, 1.25);
+    const X = new THREE.Vector3(1, 0, 0), Y = down.clone().negate(), Z = new THREE.Vector3().crossVectors(X, Y);
+    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+    palm.set((m) => { m.position.copy(pc); m.quaternion.copy(q); m.scale.set(Math.max(1.5, (kmax - kmin) / 2 + 0.45), 1.3, 0.8); });
+    const wa = pc.clone().addScaledVector(down, 1.05), wb = pc.clone().addScaledVector(down, 3.2);
+    segBetween(wrist, wa, wb);
+    // thumb: from the base of the palm round the back of the neck, tip near the low-E edge
+    const hxm = (kmin + kmax) / 2;
+    const t0 = pc.clone().add(new THREE.Vector3(-1.1, 0.35, 0.75));
+    const t1 = new THREE.Vector3(hxm - 1.25, -1.9, -hw * 0.6);
+    const t2 = new THREE.Vector3(hxm - 1.05, -1.95, hw * 0.35);
+    segBetween(thumbSegs[0], t0, t1); segBetween(thumbSegs[1], t1, t2);
+    ballAt(thumbJoints[0], t0); ballAt(thumbJoints[1], t1); ballAt(thumbJoints[2], t2);
+    // fingers: knuckle -> arch up over the treble edge -> fingertip coming down onto the string
+    for (let j = 1; j <= 4; j++) {
+      const F = fingers[j], K = knuckles[j], T = F.pos;
+      const c1 = K.clone().add(new THREE.Vector3(0, 1.3, 0.35));
+      const c2 = T.clone().add(new THREE.Vector3(0, 1.2, -0.5));
+      const pts = [K, bez(K, c1, c2, T, 0.45), bez(K, c1, c2, T, 0.78), T.clone()];
+      for (let i = 0; i < 3; i++) segBetween(F.segs[i], pts[i], pts[i + 1]);
+      for (let i = 0; i < 4; i++) ballAt(F.joints[i], pts[i]);
+      // fingertip pad faces down the last bone
+      const dir = new THREE.Vector3().subVectors(pts[3], pts[2]).normalize();
+      F.tip.quaternion.setFromUnitVectors(UP, dir.negate());
+    }
+  }
 
   // "up next" ghost rings
   const ghosts = [];
@@ -371,17 +447,14 @@ export function createFretboard(container) {
         F.pos.lerp(F.target, k);
         F.tip.position.copy(F.pos);
         F.label.position.set(F.pos.x, F.pos.y + 0.85, F.pos.z);
-        const knuckle = new THREE.Vector3(F.pos.x - 0.4 - (j - 2.5) * 0.15, -1.2, -halfWidth(F.pos.x) - 0.9);
-        capsuleBetween(F.seg, F.pos, knuckle);
-        F.seg.scale.x = F.seg.scale.z = 1;
         if (F.barre) {
           F.bar.visible = true;
           capsuleBetween(F.bar, F.barre.a, F.barre.b);
         } else F.bar.visible = false;
         F.tipMat.emissiveIntensity = F.pressed ? (F.playing ? 0.55 : 0.3) : 0.05;
-        F.tip.scale.setScalar(F.pressed ? 1 : 0.8);
+        F.tip.scale.set(F.pressed ? 1 : 0.8, F.pressed ? 0.7 : 0.56, F.pressed ? 1 : 0.8);
       }
-      palm.position.lerp(palmPos, k * 0.6);
+      poseHand(k);
       for (let s = 1; s <= 6; s++) {
         const S = strings[s];
         S.amp *= Math.exp(-dt * 2.4);

@@ -4,6 +4,7 @@ import { arrange, asciiTab, LEVELS } from './arrange.js';
 import { renderTab } from './tabview.js';
 import { Player } from './synth.js';
 import { createSection } from './spotify.js';
+import { makeYouTubeSearch } from './ytsearch.js';
 import { detectKey, decodeToMono, transcribe, notesToSong, packSong, unpackSong, MAX_SECONDS } from './analyze.js';
 
 const $ = (s) => document.querySelector(s);
@@ -15,6 +16,15 @@ const prefs = Object.assign({ capo: true, level: 0, speed: 0.8, fingers: true, v
 const savePrefs = () => store.set('prefs', prefs);
 let favs = new Set(store.get('favs', []));
 let recordings = store.get('recordings', []).map(unpackSong);
+// Whole-song recordings carry a few hundred KB of source data for "Fix the analysis".
+// If the browser's storage fills up, drop that data from the oldest recordings first.
+function saveRecordings() {
+  const packed = recordings.map(packSong);
+  for (let keep = packed.length; keep >= 0; keep--) {
+    const list = packed.map((r, i) => (i < keep ? r : { ...r, src: undefined }));
+    try { localStorage.setItem('fretcraft.recordings', JSON.stringify(list)); return; } catch { /* full: try with less */ }
+  }
+}
 const analysedOnce = new Set(store.get('analysed', []));
 
 const library = SONGS.map((e) => ({ entry: e, song: parseSong(e) }));
@@ -67,12 +77,68 @@ function renderResults() {
   const recHits = recordings.filter((r) => !words.length || words.every((w) => r.title.toLowerCase().includes(w)));
   if (!list.length) {
     html = `<div class="empty">${q ? `<b>"${esc(q)}"</b> isn't in the library yet.` : 'Nothing here yet.'} The built-in library only has public-domain songs.
-      ${q ? 'If you have a recording of it, use <b>Analyse a recording</b> below and Fretcraft will arrange it for you.' : ''}</div>`;
+      ${q ? 'Find it on YouTube below, or use <b>Analyse a recording</b>, and Fretcraft will arrange it for you.' : ''}</div>`;
   }
   $('#results').innerHTML = html;
   $('#mine').innerHTML = recHits.length ? '<h2>Your analysed recordings</h2>' + recHits.map((s, i) => songCard(s, null, i + 2)).join('') : '';
 }
-$('#q').addEventListener('input', () => { if (handleLinkText($('#q').value)) { $('#q').value = ''; return; } renderResults(); });
+
+// ---------------- YouTube search (in the app, via the YouTube Data API) ----------------
+const yts = makeYouTubeSearch('fretcraft.');
+const yt = { q: '', results: null, loading: false, error: '', setup: false };
+function renderYt() {
+  const q = $('#q').value.trim();
+  const box = $('#yt');
+  box.hidden = !q && !yt.setup;
+  if (box.hidden) return;
+  const fresh = yt.q === q;
+  let html = `<div class="yt-head"><h2>On YouTube</h2>
+    <button class="btn small" id="yt-go">${yt.loading ? 'Searching…' : `Search YouTube for “${esc(q)}”`}</button>
+    ${yts.userKey() ? '<button class="linkish" id="yt-key">Change key</button>' : ''}</div>`;
+  if (yt.setup) {
+    html += `<div class="yt-setup card">
+      ${yt.error ? `<p class="warn">${esc(yt.error)}</p>` : ''}<p><b>One-time setup.</b> YouTube only lets apps search with a free API key, so Fretcraft needs one before it can search.</p>
+      <ol class="fine">
+        <li>Open <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a> in Google Cloud (sign in with any Google account) and tap <b>Enable</b>.</li>
+        <li>Go to <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credentials</a>, then <b>Create credentials › API key</b>.</li>
+        <li>Optional but safer: under the key's restrictions choose <b>Websites</b> and add <code>${esc(location.origin)}/*</code>.</li>
+        <li>Copy the key and paste it here. It stays in this browser only.</li>
+      </ol>
+      <div class="yt-keyrow"><input id="yt-keyin" type="text" placeholder="Paste your API key (starts with AIza)" autocomplete="off" spellcheck="false" value="${esc(yts.userKey() ? yts.getKey() : '')}">
+      <button class="btn small primary" id="yt-save">Save</button>${yts.userKey() ? '<button class="btn small" id="yt-del">Remove</button>' : ''}</div>
+      <p class="fine muted">Free allowance: about 100 searches a day. You can always paste a YouTube link instead, or <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener">search on YouTube</a> and share the video back.</p>
+    </div>`;
+  } else if (yt.error && fresh) html += `<p class="muted">${esc(yt.error)}</p>`;
+  else if (yt.results && fresh) {
+    html += yt.results.length ? `<div class="yt-list">${yt.results.map((r) => `<button class="yt-item" data-id="${r.id}" data-title="${esc(r.title)}">
+      <span class="yt-thumb"><img loading="lazy" alt="" src="${esc(r.thumb)}">${r.duration ? `<span class="yt-dur">${r.duration}</span>` : ''}</span>
+      <span class="yt-meta"><b>${esc(r.title)}</b><span class="muted fine">${esc(r.channel)}</span></span></button>`).join('')}</div>`
+      : '<p class="muted">No playable videos found. Try other words.</p>';
+  }
+  box.innerHTML = html;
+}
+async function runYt() {
+  const q = $('#q').value.trim();
+  if (!q) return;
+  if (!yts.hasKey()) { yt.setup = true; renderYt(); return; }
+  yt.setup = false; yt.loading = true; yt.error = ''; renderYt();
+  try { yt.results = await yts.search(q); yt.q = q; } catch (e) {
+    yt.error = e.message; yt.q = q; yt.results = null;
+    if (e.status === 400 || /keyInvalid/.test(e.reason || '')) yt.setup = true;
+  }
+  yt.loading = false; renderYt();
+}
+$('#yt').addEventListener('click', (e) => {
+  const t = e.target;
+  if (t.closest('#yt-go')) { runYt(); return; }
+  if (t.closest('#yt-key')) { yt.setup = !yt.setup; renderYt(); return; }
+  if (t.closest('#yt-save')) { const k = $('#yt-keyin').value.trim(); if (!/^AIza[0-9A-Za-z_-]{30,}$/.test(k)) { toast('That doesn’t look like an API key. It starts with AIza.'); return; } yts.setKey(k); yt.setup = false; runYt(); return; }
+  if (t.closest('#yt-del')) { yts.setKey(''); yt.results = null; renderYt(); return; }
+  const it = t.closest('.yt-item');
+  if (it) { saveName('youtube', it.dataset.id, cleanTitle(it.dataset.title)); location.hash = '#/youtube/' + it.dataset.id; }
+});
+$('#q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#q').blur(); runYt(); } });
+$('#q').addEventListener('input', () => { if (handleLinkText($('#q').value)) { $('#q').value = ''; return; } renderResults(); renderYt(); });
 for (const id of ['#results', '#mine']) {
   $(id).addEventListener('click', (e) => {
     const c = e.target.closest('.songcard');
@@ -218,7 +284,7 @@ function wireFix(song) {
     const keep = {}; for (const [k, v] of Object.entries(song)) if (!(k in next) || ['id', 'title', 'artist'].includes(k)) keep[k] = v;
     const updated = Object.assign(next, keep, { fix });
     recordings = recordings.map((r) => (r.id === song.id ? updated : r));
-    store.set('recordings', recordings.map(packSong));
+    saveRecordings();
     if (current && current.song === song) {
       current.song = updated;
       runAnalysis(updated, false).then((arrs) => { if (current && current.song === updated) { current.arrs = arrs; setLevel(current.level); } });
@@ -385,12 +451,12 @@ $('#m-close').addEventListener('click', () => {
   modal.close();
 });
 
-async function analyseBlob(blob, name, meta = {}) {
+async function analyseBlob(blob, name, meta = {}, skip = 0) {
   cancelled = false;
   modal.open('Analysing your recording', ['Decoding audio', 'Listening for notes (Basic Pitch)', 'Finding tempo, key, melody and chords', 'Arranging for three levels']);
   try {
     modal.step(0);
-    const { audio, duration, truncated } = await decodeToMono(blob);
+    const { audio, duration, truncated } = await decodeToMono(blob, skip);
     modal.step(0, 'done', `<b>${duration.toFixed(1)} s</b>${truncated ? ` (first ${MAX_SECONDS} s)` : ''}`);
     if (cancelled) return;
     modal.step(1);
@@ -408,7 +474,7 @@ async function analyseBlob(blob, name, meta = {}) {
     for (let l = 0; l < 3; l++) arrange(song, l, { capo: prefs.capo });
     modal.step(3, 'done');
     recordings = [song, ...recordings.filter((r) => r.id !== song.id)].slice(0, 20);
-    store.set('recordings', recordings.map(packSong));
+    saveRecordings();
     analysedOnce.add(song.id);
     store.set('analysed', [...analysedOnce]);
     await new Promise((r) => setTimeout(r, 500));
@@ -453,15 +519,16 @@ async function startRecording(name, extra = {}) {
   recorder = new MediaRecorder(recStream);
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const started = Date.now();
-  const maxSec = extra.maxSec || 45;
+  const maxSec = extra.maxSec || MAX_SECONDS;
+  const limit = () => (extra.maxSecFn ? extra.maxSecFn() : maxSec);
+  const elapsed = () => (Date.now() - started) / 1000;
   modal.open(extra.title || 'Recording', [extra.hint || 'Play, sing or hum the tune. Tap “Stop & analyse” when done.']);
   modal.step(0);
   $('#m-stop').hidden = false;
   const timer = setInterval(() => {
     const s = (Date.now() - started) / 1000;
-    modal.progress(Math.min(1, s / maxSec));
-    if (!extra.quietTimer) modal.msg(`${s.toFixed(0)} s of ${maxSec} s`);
-    if (s >= maxSec && recorder.state === 'recording') recorder.stop();
+    if (!extra.quietTimer) { modal.progress(Math.min(1, s / maxSec)); modal.msg(`${s.toFixed(0)} s of ${maxSec} s`); }
+    if (s >= limit() && recorder.state === 'recording') recorder.stop();
   }, 200);
   recorder.onstop = () => {
     clearInterval(timer);
@@ -470,11 +537,11 @@ async function startRecording(name, extra = {}) {
     if (cancelled) return;
     const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
     const d = new Date();
-    analyseBlob(blob, name || `Recording ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`, extra.meta);
+    analyseBlob(blob, name || `Recording ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`, extra.meta, extra.skip ? extra.skip() : 0);
   };
   $('#m-stop').onclick = () => recorder.state === 'recording' && recorder.stop();
   recorder.start(250);
-  if (extra.onStarted) extra.onStarted(() => recorder && recorder.state === 'recording' && recorder.stop());
+  if (extra.onStarted) extra.onStarted(() => recorder && recorder.state === 'recording' && recorder.stop(), elapsed);
 }
 $('#rec').addEventListener('click', () => startRecording());
 
@@ -563,18 +630,28 @@ function listenToSection(kind, id, name) {
   }
   const st = sec.state;
   const start = st.start, end = st.start + st.len;
-  let begun = false;
+  // Only the section itself is kept: anything before it (an ad, buffering) is cut off the recording.
+  let begun = false, skip = 0, lastPos = null;
   startRecording(name, {
     via,
     title: `Listening to ${fmtT(start)} – ${fmtT(end)}`,
     hint: via === 'tab' ? 'Recording this tab’s sound while your section plays.' : 'Playing your section out loud. Keep the speaker on and the room quiet.',
     meta: { [K.metaKey]: id, section: [start, st.len] },
     maxSec: Math.ceil(st.len + 12),
+    maxSecFn: () => (begun ? skip + st.len + 6 : 180),
+    skip: () => skip,
     quietTimer: true,
-    onStarted(stop) {
+    onStarted(stop, elapsed) {
       sec.playSection();
+      modal.msg('Starting the player…');
       st.onUpdate = (s) => {
-        if (!s.paused && s.position >= start - 0.5 && s.position < end) begun = true;
+        // the song's own clock has to move: during an ad it stays put
+        const moving = lastPos !== null && s.position > lastPos + 0.02 && s.position < lastPos + 1.5;
+        lastPos = s.position;
+        if (!begun && !s.paused && moving && s.position >= start - 0.5 && s.position < end) {
+          begun = true;
+          skip = Math.max(0, elapsed() - Math.max(0, s.position - start) - 0.3);
+        }
         if (begun) {
           modal.progress((s.position - start) / (end - start));
           modal.msg(`${fmtT(s.position)} of ${fmtT(end)}`);
@@ -584,7 +661,7 @@ function listenToSection(kind, id, name) {
       setTimeout(() => {
         if (!begun && !$('#modal').hidden) modal.msg(kind === 'spotify'
           ? 'Spotify hasn\'t started playing. Press play on the Spotify player, or log in to Spotify in this browser.'
-          : 'YouTube hasn\'t started playing. Press play on the video.');
+          : 'Waiting for your section to start. If an ad is playing, Fretcraft waits for it and leaves it out of the analysis.');
       }, 4500);
     },
     onEnded() { st.onUpdate = null; sec.pause(); },

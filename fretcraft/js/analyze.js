@@ -3,7 +3,7 @@
 import { parseChord, pcName } from './music.js';
 
 const SR = 22050;
-export const MAX_SECONDS = 60;
+export const MAX_SECONDS = 600; // 10 minutes: whole songs
 let loaded = null;
 
 async function loadModel() {
@@ -15,20 +15,21 @@ async function loadModel() {
   return loaded;
 }
 
-export async function decodeToMono(blob) {
+export async function decodeToMono(blob, skip = 0) {
   const data = await blob.arrayBuffer();
   const AC = window.AudioContext || window.webkitAudioContext;
   const ac = new AC();
   let buf;
   try { buf = await ac.decodeAudioData(data); } finally { ac.close(); }
-  const dur = Math.min(buf.duration, MAX_SECONDS);
+  skip = Math.max(0, Math.min(skip || 0, buf.duration - 1));
+  const dur = Math.min(buf.duration - skip, MAX_SECONDS);
   const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(dur * SR)), SR);
   const src = off.createBufferSource();
   src.buffer = buf;
   src.connect(off.destination);
-  src.start(0);
+  src.start(0, skip);
   const out = await off.startRendering();
-  return { audio: out, duration: dur, truncated: buf.duration > MAX_SECONDS };
+  return { audio: out, duration: dur, truncated: buf.duration - skip > MAX_SECONDS };
 }
 
 export async function transcribe(audioBuffer, onProgress) {
