@@ -192,16 +192,68 @@ async function runAnalysis(song, animate) {
     }
     await new Promise((r) => setTimeout(r, 350));
   } else make();
-  const k = detectKey(song.melody.map((n) => ({ midi: n.midi, dur: n.d })));
+  const k = song.recorded && song.tonic != null ? { tonic: song.tonic, mode: song.mode } : detectKey(song.melody.map((n) => ({ midi: n.midi, dur: n.d })));
   box.innerHTML = `<div class="summary">
     <span><span class="k">Original key</span><span class="v">${keyName(k.tonic, k.mode)}</span></span>
     <span><span class="k">Metre</span><span class="v">${song.beatsPerBar}/4 · ${song.bpm} bpm</span></span>
     <span><span class="k">Melody</span><span class="v">${song.melody.length} notes</span></span>
     <span><span class="k">Key per level</span><span class="v">${arrs.map((a) => a.key.replace(' major', '').replace(' minor', 'm')).join(' / ')}</span></span>
     ${song.recorded ? '<span class="muted fine">From your recording, so expect some rough edges.</span>' : ''}
-    <button class="btn small redo" id="redo">Show analysis</button></div>`;
+    <button class="btn small redo" id="redo">Show analysis</button>
+    ${song.recorded && song.src ? `<button class="btn small" id="fixbtn" aria-expanded="${fixOpen}">🔧 Fix the analysis</button>` : ''}</div>
+    ${song.recorded && song.src ? fixPanel(song) : ''}`;
   $('#redo').onclick = () => runAnalysis(song, true);
+  if (song.recorded && song.src) wireFix(song);
   return arrs;
+}
+
+// ---- "Fix the analysis": re-run the recording analysis with the person's corrections ----
+let fixOpen = false;
+const KEY_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+function fixPanel(song) {
+  const f = song.fix || {};
+  const seg = (name, opts, cur) => `<div class="seg" data-fix="${name}">${opts.map(([v, l]) => `<button class="${String(cur) === String(v) ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  const keyVal = f.key ? `${f.key.tonic}:${f.key.mode}` : '';
+  const keyOpts = ['<option value="">Auto</option>'];
+  for (const mode of ['major', 'minor']) for (let t = 0; t < 12; t++) keyOpts.push(`<option value="${t}:${mode}" ${keyVal === `${t}:${mode}` ? 'selected' : ''}>${KEY_NAMES[t]} ${mode}</option>`);
+  return `<div class="fixpanel" id="fixpanel" ${fixOpen ? '' : 'hidden'}>
+    <p class="muted fine">If the music doesn't sound like the song, try these. Each one re-does the analysis straight away.</p>
+    <div class="fixrow"><span class="k">Speed</span>${seg('tempo', [[0.5, 'Half'], [1, 'As heard'], [2, 'Double']], f.tempo || 1)}<span class="muted fine">Use if every note feels twice too long or too short.</span></div>
+    <div class="fixrow"><span class="k">Beats per bar</span>${seg('meter', [['', 'Auto'], [3, '3 (waltz)'], [4, '4']], f.meter || '')}</div>
+    <div class="fixrow"><span class="k">Bar starts</span>${seg('shift', [[-1, '◀ 1 beat earlier'], [0, 'As heard'], [1, '1 beat later ▶']], f.shift || 0)}<span class="muted fine">Use if the chords change in the wrong places.</span></div>
+    <div class="fixrow"><span class="k">Melody octave</span>${seg('octave', [[-1, 'Lower'], [0, 'As heard'], [1, 'Higher']], f.octave || 0)}</div>
+    <div class="fixrow"><span class="k">Key</span><select id="fix-key">${keyOpts.join('')}</select><span class="muted fine">Use if the chords sound wrong under the tune.</span></div>
+    <button class="btn small" id="fix-reset">Reset to automatic</button>
+  </div>`;
+}
+function wireFix(song) {
+  $('#fixbtn').onclick = () => { fixOpen = !fixOpen; $('#fixpanel').hidden = !fixOpen; $('#fixbtn').setAttribute('aria-expanded', fixOpen); };
+  const apply = (fix) => {
+    let next;
+    try { next = notesToSong(song.src, song.title, fix); } catch (e) { alert(e.message); return; }
+    const keep = {}; for (const [k, v] of Object.entries(song)) if (!(k in next) || ['id', 'title', 'artist'].includes(k)) keep[k] = v;
+    const updated = Object.assign(next, keep, { fix });
+    recordings = recordings.map((r) => (r.id === song.id ? updated : r));
+    store.set('recordings', recordings.map(packSong));
+    if (current && current.song === song) {
+      current.song = updated;
+      runAnalysis(updated, false).then((arrs) => { if (current && current.song === updated) { current.arrs = arrs; setLevel(current.level); } });
+    }
+  };
+  for (const g of document.querySelectorAll('#fixpanel .seg')) {
+    g.onclick = (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const fix = { ...(song.fix || {}) }; const v = b.dataset.v;
+      if (v === '') delete fix[g.dataset.fix]; else fix[g.dataset.fix] = Number(v);
+      apply(fix);
+    };
+  }
+  $('#fix-key').onchange = (e) => {
+    const fix = { ...(song.fix || {}) };
+    if (!e.target.value) delete fix.key; else { const [t, mode] = e.target.value.split(':'); fix.key = { tonic: Number(t), mode }; }
+    apply(fix);
+  };
+  $('#fix-reset').onclick = () => apply({});
 }
 
 async function openSong(id) {
@@ -452,12 +504,13 @@ async function analyseBlob(blob, name, meta = {}) {
     if (cancelled) return;
     modal.step(1);
     modal.msg('The first run downloads a small model (about 1 MB plus 1 MB of code).');
-    const notes = await transcribe(audio, (p) => modal.progress(p));
+    const tr = await transcribe(audio, (p) => modal.progress(p));
+    const notes = tr.notes;
     modal.msg('');
     modal.step(1, 'done', `<b>${notes.length}</b> notes heard`);
     if (cancelled) return;
     modal.step(2);
-    const song = Object.assign(notesToSong(notes, name), meta);
+    const song = Object.assign(notesToSong(tr, name), meta);
     const keyName = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'][song.tonic] + ' ' + song.mode;
     modal.step(2, 'done', `<b>${song.bpm} bpm</b>, <b>${keyName}</b>, ${song.melody.length} melody notes, ${song.chords.length} chords`);
     modal.step(3);
