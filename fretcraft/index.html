@@ -24,7 +24,7 @@
     <p>Fretcraft analyses the melody and harmony, writes fingerstyle tab at three levels and shows every finger on a 3D fretboard in time with the music.</p>
     <div class="search">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>
-      <input id="q" type="search" placeholder="Search songs, or paste a Spotify song link" autocomplete="off" aria-label="Search songs">
+      <input id="q" type="search" placeholder="Search songs, or paste a Spotify or YouTube link" autocomplete="off" aria-label="Search songs">
     </div>
     <div class="chips" id="chips"></div>
   </section>
@@ -119,8 +119,10 @@
         <label class="fine muted">Save as <input id="sp-name" type="text" maxlength="80"></label>
       </div>
       <p id="sec-note" class="fine muted"></p>
+      <div id="via" class="via" hidden><span class="fine muted">Listen with</span><button class="tog" data-via="tab">This tab’s sound (no mic)</button><button class="tog" data-via="mic">Microphone</button></div>
+      <p id="via-hint" class="fine muted"></p>
       <button class="btn primary wide" id="sp-listen">● Listen &amp; analyse this section</button>
-      <p class="fine muted">Fretcraft plays exactly this section out loud and records it through your microphone, then analyses it. Keep the volume up and use the speaker, not headphones. Spotify doesn't let apps read a song's audio directly, which is why the microphone is used. Clear lead melodies come out best.</p>
+      <p class="fine muted">Fretcraft plays exactly this section, records it and analyses it. Spotify and YouTube don't let apps read a song's audio file, so it listens while the section plays. Clear lead melodies come out best.</p>
     </div>
   </section>
 </main>

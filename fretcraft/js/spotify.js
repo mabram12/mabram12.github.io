@@ -21,50 +21,119 @@ function loadApi() {
   return apiPromise;
 }
 
-export function createSpotifySection(id) {
+let ytPromise = null;
+function loadYouTube() {
+  if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+  if (!ytPromise) {
+    ytPromise = new Promise((resolve, reject) => {
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { if (prev) prev(); resolve(window.YT); };
+      const s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      s.async = true;
+      s.onerror = () => reject(new Error('YouTube player API blocked'));
+      document.head.appendChild(s);
+      setTimeout(() => reject(new Error('YouTube player API timed out')), 15000);
+    });
+    ytPromise.catch(() => { ytPromise = null; });
+  }
+  return ytPromise;
+}
+
+// kind: 'spotify' (track id) or 'youtube' (video id). onTitle(title) fires if the player reports one.
+export function createSection(kind, id, { onTitle } = {}) {
   const st = {
-    id, controller: null, duration: 0, position: 0, paused: true, start: 0, len: 30,
+    kind, id, controller: null, duration: 0, position: 0, paused: true, start: 0, len: 30,
     preview: false, loop: false, onUpdate: null, durationKnown: false, lastUpdate: 0,
   };
   const host = $('#sp-embed-host');
-  const fallback = () => {
-    host.innerHTML = `<iframe id="sp-embed" title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" src="https://open.spotify.com/embed/track/${id}?utm_source=generator&theme=0"></iframe>`;
-    note("Fretcraft couldn't control this player, so the section picker can't play for you. Use “Listen & analyse”, then press play on the player yourself.");
-  };
+  host.classList.toggle('yt', kind === 'youtube');
+  const label = kind === 'youtube' ? 'YouTube' : 'Spotify';
   const note = (t) => { $('#sec-note').textContent = t; };
+  const fallback = () => {
+    host.innerHTML = kind === 'youtube'
+      ? `<iframe id="sp-embed" title="YouTube player" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen src="https://www.youtube.com/embed/${id}?playsinline=1&rel=0"></iframe>`
+      : `<iframe id="sp-embed" title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" src="https://open.spotify.com/embed/track/${id}?utm_source=generator&theme=0"></iframe>`;
+    note(`Fretcraft couldn't control this ${label} player, so the section picker can't play for you. Use “Listen & analyse”, then press play on the player yourself.`);
+  };
+
+  // Shared handler: every player reports {position, duration, paused} in seconds.
+  function update(position, duration, paused) {
+    st.position = position;
+    st.paused = paused;
+    st.lastUpdate = performance.now();
+    if (duration && Math.abs(duration - st.duration) > 0.5) {
+      st.duration = duration;
+      st.durationKnown = true;
+      clamp();
+      paint();
+      note(kind === 'spotify' && st.duration <= 31
+        ? 'Spotify is only giving this browser a 30-second preview. Log in at open.spotify.com in this browser to pick from the whole song.'
+        : '');
+    }
+    const c = st.controller;
+    if (c && st.preview && !st.paused && st.position >= st.start + st.len - 0.15) {
+      if (st.loop) c.seek(st.start);
+      else { c.pause(); st.preview = false; paintPreview(); }
+    }
+    if (st.onUpdate) st.onUpdate(st);
+    paintPos();
+    paintPreview();
+  }
 
   // ---- player ----
-  loadApi().then((API) => {
-    if (st.dead) return;
-    host.innerHTML = '<div></div>';
-    API.createController(host.firstChild, { uri: 'spotify:track:' + id, width: Math.max(250, host.clientWidth), height: 152 }, (c) => {
-      if (st.dead) { c.destroy && c.destroy(); return; }
-      st.controller = c;
-      c.addListener('playback_update', (e) => {
-        const d = e.data || {};
-        st.position = (d.position || 0) / 1000;
-        st.paused = !!d.isPaused;
-        st.lastUpdate = performance.now();
-        if (d.duration && Math.abs(d.duration / 1000 - st.duration) > 0.5) {
-          st.duration = d.duration / 1000;
-          st.durationKnown = true;
-          clamp();
-          paint();
-          note(st.duration <= 31
-            ? 'Spotify is only giving this browser a 30-second preview. Log in at open.spotify.com in this browser to pick from the whole song.'
-            : '');
-        }
-        if (st.preview && !st.paused && st.position >= st.start + st.len - 0.15) {
-          if (st.loop) c.seek(Math.floor(st.start));
-          else { c.pause(); st.preview = false; paintPreview(); }
-        }
-        if (st.onUpdate) st.onUpdate(st);
-        paintPos();
-        paintPreview();
+  if (kind === 'spotify') {
+    loadApi().then((API) => {
+      if (st.dead) return;
+      host.innerHTML = '<div></div>';
+      API.createController(host.firstChild, { uri: 'spotify:track:' + id, width: Math.max(250, host.clientWidth), height: 152 }, (c) => {
+        if (st.dead) { c.destroy && c.destroy(); return; }
+        st.controller = {
+          seek: (sec) => c.seek(Math.floor(sec)), resume: () => c.resume(), pause: () => c.pause(),
+          destroy: () => c.destroy && c.destroy(),
+        };
+        c.addListener('playback_update', (e) => {
+          const d = e.data || {};
+          update((d.position || 0) / 1000, (d.duration || 0) / 1000, !!d.isPaused);
+        });
+        c.addListener('ready', () => { if (!st.durationKnown) note('Press Preview (or play) once to load the song length.'); });
       });
-      c.addListener('ready', () => { if (!st.durationKnown) note('Press Preview (or play) once to load the song length.'); });
-    });
-  }).catch(fallback);
+    }).catch(fallback);
+  } else {
+    loadYouTube().then((YT) => {
+      if (st.dead) return;
+      host.innerHTML = '<div></div>';
+      let poll = null;
+      const p = new YT.Player(host.firstChild, {
+        videoId: id, width: '100%', height: '100%',
+        playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
+        events: {
+          onReady: () => {
+            if (st.dead) return;
+            st.controller = {
+              seek: (sec) => p.seekTo(sec, true), resume: () => p.playVideo(), pause: () => p.pauseVideo(),
+              destroy: () => { clearInterval(poll); p.destroy(); },
+            };
+            const data = p.getVideoData && p.getVideoData();
+            if (data && data.title && onTitle) onTitle(data.title, data.author);
+            const tick = () => {
+              if (st.dead) return;
+              const ps = p.getPlayerState();
+              update(p.getCurrentTime() || 0, p.getDuration() || 0, ps !== YT.PlayerState.PLAYING);
+            };
+            poll = setInterval(tick, 150);
+            tick();
+          },
+          onError: (e) => {
+            note(e.data === 101 || e.data === 150
+              ? "This video's owner doesn't allow it to play inside other apps. Play it in the YouTube app out loud and use “Listen & analyse”, pressing play yourself."
+              : "YouTube couldn't play this video here.");
+            st.controller = null;
+          },
+        },
+      });
+    }).catch(fallback);
+  }
 
   // ---- picker ----
   const track = $('#sec-track'), sel = $('#sec-sel');
@@ -126,10 +195,10 @@ export function createSpotifySection(id) {
 
   function playFromStart() {
     const c = st.controller;
-    c.seek(Math.floor(st.start));
+    c.seek(st.start);
     c.resume();
     // the first resume can be swallowed while the embed loads; nudge once more
-    setTimeout(() => { if (st.paused && st.controller) { c.seek(Math.floor(st.start)); c.resume(); } }, 900);
+    setTimeout(() => { if (st.paused && st.controller) { c.seek(st.start); c.resume(); } }, 900);
   }
 
   paint();
@@ -144,3 +213,5 @@ export function createSpotifySection(id) {
     destroy() { st.dead = true; st.onUpdate = null; if (st.controller) { try { st.controller.pause(); st.controller.destroy(); } catch { /* gone */ } } },
   };
 }
+
+export const createSpotifySection = (id) => createSection('spotify', id);

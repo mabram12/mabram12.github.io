@@ -3,7 +3,7 @@ import { parseSong, midiName } from './music.js';
 import { arrange, asciiTab, LEVELS } from './arrange.js';
 import { renderTab } from './tabview.js';
 import { Player } from './synth.js';
-import { createSpotifySection } from './spotify.js';
+import { createSection } from './spotify.js';
 import { detectKey, decodeToMono, transcribe, notesToSong, packSong, unpackSong, MAX_SECONDS } from './analyze.js';
 
 const $ = (s) => document.querySelector(s);
@@ -72,7 +72,7 @@ function renderResults() {
   $('#results').innerHTML = html;
   $('#mine').innerHTML = recHits.length ? '<h2>Your analysed recordings</h2>' + recHits.map((s, i) => songCard(s, null, i + 2)).join('') : '';
 }
-$('#q').addEventListener('input', () => { if (handleSpotifyText($('#q').value)) { $('#q').value = ''; return; } renderResults(); });
+$('#q').addEventListener('input', () => { if (handleLinkText($('#q').value)) { $('#q').value = ''; return; } renderResults(); });
 for (const id of ['#results', '#mine']) {
   $(id).addEventListener('click', (e) => {
     const c = e.target.closest('.songcard');
@@ -377,11 +377,27 @@ $('#file').addEventListener('change', (e) => {
 
 async function startRecording(name, extra = {}) {
   if (!navigator.mediaDevices || !window.MediaRecorder) { toast('Recording is not supported in this browser. Upload a file instead.'); return; }
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); } catch { toast('Microphone permission was denied.'); return; }
+  let stream, recStream;
+  if (extra.via === 'tab') {
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', systemAudio: 'include',
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
+      });
+    } catch { toast('Tab sharing was cancelled.'); return; }
+    if (!stream.getAudioTracks().length) {
+      stream.getTracks().forEach((t) => t.stop());
+      toast('No sound was shared. Pick “This tab” and tick “Share tab audio”, or switch to Microphone.');
+      return;
+    }
+    recStream = new MediaStream(stream.getAudioTracks());
+  } else {
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); } catch { toast('Microphone permission was denied.'); return; }
+    recStream = stream;
+  }
   cancelled = false;
   const chunks = [];
-  recorder = new MediaRecorder(stream);
+  recorder = new MediaRecorder(recStream);
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const started = Date.now();
   const maxSec = extra.maxSec || 45;
@@ -409,62 +425,97 @@ async function startRecording(name, extra = {}) {
 }
 $('#rec').addEventListener('click', () => startRecording());
 
-// ---------------- Spotify links ----------------
+// ---------------- Spotify / YouTube links ----------------
 export function spotifyTrackId(str) {
   if (!str) return null;
   const m = /open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{22})/.exec(str) || /spotify:track:([A-Za-z0-9]{22})/.exec(str);
   return m ? m[1] : null;
 }
-const norm = (t) => t.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/ - .*$/, '').replace(/[^a-z0-9]+/g, ' ').trim();
-const spotifyNames = store.get('spotifyNames', {});
-async function openSpotify(id, hint) {
+export function youtubeId(str) {
+  if (!str) return null;
+  const m = /(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(str);
+  return m ? m[1] : null;
+}
+const KINDS = { spotify: { label: 'Spotify', metaKey: 'spotifyId' }, youtube: { label: 'YouTube', metaKey: 'youtubeId' } };
+const normT = (t) => t.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const cleanTitle = (t) => t.replace(/\s*[([][^)\]]*(official|video|audio|lyric|visuali[sz]er|hd|4k|remaster|live|mv)[^)\]]*[)\]]/gi, '').replace(/\s+/g, ' ').trim();
+function libraryMatch(name) {
+  const parts = [name, ...name.split(/\s[-–—|:]\s/)].map(normT).filter((x) => x.length > 2);
+  for (const { song } of library) {
+    const t = normT(song.title);
+    if (parts.some((p) => p === t || (t.length > 5 && p.includes(t)) || (p.length > 5 && t.includes(p)))) return song;
+  }
+  return null;
+}
+const linkNames = Object.assign({}, ...Object.entries(store.get('spotifyNames', {})).map(([k, v]) => ({ ['spotify:' + k]: v })), store.get('linkNames', {}));
+const saveName = (kind, id, name) => { linkNames[kind + ':' + id] = name; store.set('linkNames', linkNames); };
+const canCaptureTab = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+function paintVia() {
+  $('#via').hidden = !canCaptureTab;
+  const via = canCaptureTab ? prefs.listenVia || 'tab' : 'mic';
+  document.querySelectorAll('#via button').forEach((b) => b.classList.toggle('on', b.dataset.via === via));
+  $('#via-hint').textContent = via === 'tab'
+    ? 'Fretcraft records this tab’s own sound, so nothing plays through your speakers into a mic. When asked, choose this tab and tick “Share tab audio”.'
+    : 'Fretcraft plays the section out loud and records it through your microphone. Keep the volume up and use the speaker, not headphones.';
+  return via;
+}
+$('#via').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; prefs.listenVia = b.dataset.via; savePrefs(); paintVia(); });
+
+async function openSource(kind, id, hint) {
   player.stop();
   current = null;
   for (const v of ['#home', '#song']) $(v).hidden = true;
   $('#spotify').hidden = false;
   window.scrollTo(0, 0);
+  const K = KINDS[kind];
+  let name = linkNames[kind + ':' + id] || cleanTitle((hint || '').replace(/https?:\/\/\S+/g, '').trim());
+  const paint = () => {
+    const shown = name || `${K.label} song`;
+    $('#sp-title').textContent = shown;
+    $('#sp-sub').textContent = `From ${K.label}`;
+    document.title = shown + ' · Fretcraft';
+    $('#sp-name').value = shown;
+    const lib = name && libraryMatch(name);
+    const prev = recordings.find((r) => r[K.metaKey] === id);
+    $('#sp-match').innerHTML = (lib ? `<div class="match"><span>“${esc(lib.title)}” is in the Fretcraft library, already arranged.</span><a class="btn primary small" href="#/song/${lib.id}">Open it</a></div>` : '')
+      + (prev ? `<div class="match"><span>You analysed this before.</span><a class="btn small" href="#/song/${prev.id}">Open your analysis</a></div>` : '');
+  };
+  const setName = (t) => { if (!t) return; name = cleanTitle(t); saveName(kind, id, name); paint(); };
   if (!spotSection || spotSection.state.id !== id) {
     if (spotSection) spotSection.destroy();
-    spotSection = createSpotifySection(id);
+    spotSection = createSection(kind, id, { onTitle: (t) => { if (!linkNames[kind + ':' + id]) setName(t); } });
   }
-  let name = spotifyNames[id] || (hint || '').replace(/https?:\/\/\S+/g, '').trim();
-  const paint = () => {
-    $('#sp-title').textContent = name || 'Spotify song';
-    document.title = (name || 'Spotify song') + ' · Fretcraft';
-    $('#sp-name').value = name || 'Spotify song';
-    const n = norm(name || '');
-    const lib = n && library.find(({ song }) => { const t = norm(song.title); return t === n || (t.length > 5 && n.includes(t)) || (n.length > 5 && t.includes(n)); });
-    const prev = recordings.find((r) => r.spotifyId === id);
-    $('#sp-match').innerHTML = (lib ? `<div class="match"><span>“${esc(lib.song.title)}” is in the Fretcraft library, already arranged.</span><a class="btn primary small" href="#/song/${lib.song.id}">Open it</a></div>` : '')
-      + (prev ? `<div class="match"><span>You analysed this song before.</span><a class="btn small" href="#/song/${prev.id}">Open your analysis</a></div>` : '');
-  };
   paint();
-  if (!spotifyNames[id]) {
+  paintVia();
+  $('#sp-listen').onclick = () => listenToSection(kind, id, $('#sp-name').value.trim() || name || `${K.label} song`);
+  if (!linkNames[kind + ':' + id]) {
+    const url = kind === 'spotify'
+      ? `https://open.spotify.com/oembed?url=${encodeURIComponent('https://open.spotify.com/track/' + id)}`
+      : `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}`;
     try {
-      const r = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent('https://open.spotify.com/track/' + id)}`);
-      if (r.ok) {
-        const j = await r.json();
-        if (j.title) { name = j.title; spotifyNames[id] = name; store.set('spotifyNames', spotifyNames); paint(); }
-      }
-    } catch { /* oEmbed blocked: user can type the name */ }
+      const r = await fetch(url);
+      if (r.ok) { const j = await r.json(); if (j.title) setName(j.title); }
+    } catch { /* blocked: the player may still report a title, or the user types one */ }
   }
-  $('#sp-listen').onclick = () => listenToSection(id, $('#sp-name').value.trim() || name || 'Spotify song');
 }
 let spotSection = null;
 const fmtT = (x) => { x = Math.max(0, Math.round(x)); return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
-function listenToSection(id, name) {
+function listenToSection(kind, id, name) {
+  const K = KINDS[kind];
+  const via = paintVia();
   const sec = spotSection;
   if (!sec || !sec.controllable) {
-    startRecording(name, { title: 'Listening', hint: 'Press play on the Spotify player, out loud. Tap “Stop & analyse” after the part you want to learn.', meta: { spotifyId: id } });
+    startRecording(name, { via, title: 'Listening', hint: `Press play on the ${K.label} player${via === 'mic' ? ', out loud' : ''}. Tap “Stop & analyse” after the part you want to learn.`, meta: { [K.metaKey]: id } });
     return;
   }
   const st = sec.state;
   const start = st.start, end = st.start + st.len;
   let begun = false;
   startRecording(name, {
+    via,
     title: `Listening to ${fmtT(start)} – ${fmtT(end)}`,
-    hint: 'Playing your section out loud. Keep the speaker on and the room quiet.',
-    meta: { spotifyId: id, section: [start, st.len] },
+    hint: via === 'tab' ? 'Recording this tab’s sound while your section plays.' : 'Playing your section out loud. Keep the speaker on and the room quiet.',
+    meta: { [K.metaKey]: id, section: [start, st.len] },
     maxSec: Math.ceil(st.len + 12),
     quietTimer: true,
     onStarted(stop) {
@@ -477,28 +528,36 @@ function listenToSection(id, name) {
         }
         if (begun && s.position >= end - 0.1) { st.onUpdate = null; sec.pause(); setTimeout(stop, 350); }
       };
-      setTimeout(() => { if (!begun && !$('#modal').hidden) modal.msg('Spotify hasn\'t started playing. Press play on the Spotify player, or log in to Spotify in this browser.'); }, 4500);
+      setTimeout(() => {
+        if (!begun && !$('#modal').hidden) modal.msg(kind === 'spotify'
+          ? 'Spotify hasn\'t started playing. Press play on the Spotify player, or log in to Spotify in this browser.'
+          : 'YouTube hasn\'t started playing. Press play on the video.');
+      }, 4500);
     },
     onEnded() { st.onUpdate = null; sec.pause(); },
   });
 }
-function handleSpotifyText(str) {
-  const id = spotifyTrackId(str);
-  if (id) { location.hash = '#/spotify/' + id; return true; }
+function handleLinkText(str) {
+  const sp = spotifyTrackId(str);
+  if (sp) { location.hash = '#/spotify/' + sp; return true; }
+  const yt = youtubeId(str);
+  if (yt) { location.hash = '#/youtube/' + yt; return true; }
   if (/spotify\.link\/|spotify\.app\.link\//.test(str || '')) { toast('Open that link in Spotify, then use Share › Copy song link and paste it here.'); return true; }
   return false;
 }
 $('#q').addEventListener('paste', (e) => {
   const t = (e.clipboardData || window.clipboardData).getData('text');
-  if (handleSpotifyText(t)) { e.preventDefault(); $('#q').value = ''; }
+  if (handleLinkText(t)) { e.preventDefault(); $('#q').value = ''; }
 });
 
 // ---------------- routing ----------------
 function route() {
-  if (spotSection && !location.hash.startsWith('#/spotify/')) spotSection.pause();
+  if (spotSection && !/^#\/(spotify|youtube)\//.test(location.hash)) spotSection.pause();
   const m = /^#\/song\/(.+)$/.exec(location.hash);
   const sp = /^#\/spotify\/([A-Za-z0-9]{22})$/.exec(location.hash);
-  if (sp) { $('#spotify').hidden = true; openSpotify(sp[1], shareHint); }
+  const yt = /^#\/youtube\/([A-Za-z0-9_-]{11})$/.exec(location.hash);
+  if (sp) { $('#spotify').hidden = true; openSource('spotify', sp[1], shareHint); }
+  else if (yt) { $('#spotify').hidden = true; openSource('youtube', yt[1], shareHint); }
   else if (m) { $('#spotify').hidden = true; openSong(decodeURIComponent(m[1])); }
   else {
     player.stop();
@@ -521,7 +580,7 @@ let shareHint = '';
   if (shared) {
     shareHint = [qp.get('title'), qp.get('text')].filter(Boolean).join(' ');
     history.replaceState(null, '', location.pathname + location.hash);
-    if (!handleSpotifyText(shared)) toast("That share wasn't a Spotify song link.");
+    if (!handleLinkText(shared)) toast("That share wasn't a Spotify or YouTube link.");
   }
 }
 route();
