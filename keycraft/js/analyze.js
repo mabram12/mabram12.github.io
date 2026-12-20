@@ -3,7 +3,7 @@
 import { parseChord, pcName } from './music.js';
 
 const SR = 22050;
-export const MAX_SECONDS = 60;
+export const MAX_SECONDS = 600; // 10 minutes: whole songs
 let loaded = null;
 
 async function loadModel() {
@@ -15,20 +15,21 @@ async function loadModel() {
   return loaded;
 }
 
-export async function decodeToMono(blob) {
+export async function decodeToMono(blob, skip = 0) {
   const data = await blob.arrayBuffer();
   const AC = window.AudioContext || window.webkitAudioContext;
   const ac = new AC();
   let buf;
   try { buf = await ac.decodeAudioData(data); } finally { ac.close(); }
-  const dur = Math.min(buf.duration, MAX_SECONDS);
+  skip = Math.max(0, Math.min(skip || 0, buf.duration - 1));
+  const dur = Math.min(buf.duration - skip, MAX_SECONDS);
   const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(dur * SR)), SR);
   const src = off.createBufferSource();
   src.buffer = buf;
   src.connect(off.destination);
-  src.start(0);
+  src.start(0, skip);
   const out = await off.startRendering();
-  return { audio: out, duration: dur, truncated: buf.duration > MAX_SECONDS };
+  return { audio: out, duration: dur, truncated: buf.duration - skip > MAX_SECONDS };
 }
 
 export async function transcribe(audioBuffer, onProgress) {
@@ -196,7 +197,7 @@ export function trackMelody(frames, onsets, fps) {
   // segment into runs of one pitch, then split a run only where its activation clearly dips
   // (a sung repeated note has a short gap; vibrato and reverb don't make a real dip)
   const notes = [];
-  let t = 0;
+  let t = 0, prevP = -1, prevStart = -99;
   while (t < T) {
     const p = path[t];
     let e = t; while (e < T && path[e] === p) e++;
@@ -223,19 +224,49 @@ export function trackMelody(frames, onsets, fps) {
         // the activation lags the real attack (slides, consonants, reverb): pull the start back to
         // the strongest onset for this pitch just before it
         let f0 = t + a0, bestOn = 0.35;
-        const lo = a0 === 0 ? Math.max(0, f0 - 18) : f0 - 2;
+        // never reach back into the previous note, and don't take a semitone-below onset that was the previous note's own
+        const lo = Math.max(a0 === 0 ? Math.max(0, f0 - 18) : f0 - 2, prevStart + 6);
+        const useBelow = p > 0 && prevP !== p - 1;
         for (let k = lo; k <= f0 + 3 && k < T; k++) {
-          const v = Math.max(onsets[k] ? onsets[k][p] || 0 : 0, p > 0 && onsets[k] ? (onsets[k][p - 1] || 0) * 0.7 : 0);
+          const v = Math.max(onsets[k] ? onsets[k][p] || 0 : 0, useBelow && onsets[k] ? (onsets[k][p - 1] || 0) * 0.7 : 0);
           if (v > bestOn) { bestOn = v; f0 = k; }
         }
         const end = t + a1;
         const lag = 0.08; // activations trail the audible attack slightly
         notes.push({ start: Math.max(0, f0 / fps - lag), dur: (end - f0) / fps, midi: TRACK_LO + p, sum, n: a1 - a0 });
+        prevStart = f0;
       }
+      prevP = p;
     }
     t = e;
   }
   return notes.map((n) => ({ start: n.start, dur: n.dur, midi: n.midi, amp: +(n.sum / n.n).toFixed(3), isMel: true }));
+}
+
+// Two tracked notes starting together means one borrowed the other's attack: move it to its own
+// Basic Pitch note event (same pitch, just after), and drop duplicates that still coincide.
+export function snapToNotes(tracked, notes) {
+  const byPitch = new Map();
+  for (const n of notes) { if (!byPitch.has(n.midi)) byPitch.set(n.midi, []); byPitch.get(n.midi).push(n.start); }
+  // only notes that landed on top of another one (a stolen onset) are moved
+  const clash = tracked.map((m, i) => tracked.some((o, k) => k !== i && Math.abs(o.start - m.start) < 0.06));
+  const out = tracked.map((m, i) => {
+    const c = byPitch.get(m.midi);
+    if (!c || !clash[i]) return { ...m };
+    let best = null;
+    for (const st of c) if (st - m.start > -0.06 && st - m.start < 0.4 && (best === null || Math.abs(st - m.start) < Math.abs(best - m.start))) best = st;
+    if (best === null) return { ...m };
+    const end = m.start + m.dur;
+    return { ...m, start: best, dur: Math.max(0.06, end - best) };
+  }).sort((a, b) => a.start - b.start);
+  const kept = [];
+  for (const m of out) {
+    const last = kept[kept.length - 1];
+    if (last && m.start - last.start < 0.06) { if (m.dur * (m.amp || 1) > last.dur * (last.amp || 1)) kept[kept.length - 1] = m; continue; }
+    if (last && last.start + last.dur > m.start) last.dur = Math.max(0.06, m.start - last.start);
+    kept.push(m);
+  }
+  return kept;
 }
 
 // ---- symbolic analysis (pure, testable) ----
@@ -395,7 +426,7 @@ export function notesToSong(input, title = 'My recording', opts = {}) {
   // 1. melody: frame-level tracking when the activations are available, else note-level DP
   let mel;
   if (tracked) {
-    mel = tracked.map((n) => ({ ...n, b: (n.start - offset) / spb, bd: n.dur / spb }));
+    mel = snapToNotes(tracked, notes).map((n) => ({ ...n, b: (n.start - offset) / spb, bd: n.dur / spb }));
     // down-weight matching notes in the harmony analysis
     for (const r of raw) if (mel.some((m) => m.midi === r.midi && r.start >= m.start - 0.05 && r.start < m.start + m.dur)) r.isMel = true;
   } else mel = extractMelody(raw, spb);

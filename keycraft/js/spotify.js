@@ -1,6 +1,6 @@
 // Spotify embed control (official iFrame API) + a section picker for what gets analysed.
 const $ = (s) => document.querySelector(s);
-export const MIN_LEN = 8, MAX_LEN = 45;
+export const MIN_LEN = 8, MAX_LEN = 600; // up to 10 minutes: a whole song
 const fmt = (s) => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 let apiPromise = null;
@@ -151,12 +151,21 @@ export function createSection(kind, id, { onTitle } = {}) {
     $('#sec-times').textContent = `${fmt(st.start)} – ${fmt(st.start + st.len)}`;
     $('#sec-dur').textContent = st.durationKnown ? fmt(st.duration) : '--:--';
     $('#sec-mid').textContent = st.durationKnown ? fmt(st.duration / 2) : '';
-    document.querySelectorAll('.lenbtn').forEach((b) => b.classList.toggle('on', Number(b.dataset.len) === Math.round(st.len)));
+    const whole = st.durationKnown && st.start < 0.5 && st.len >= Math.min(MAX_LEN, st.duration) - 0.5;
+    document.querySelectorAll('.lenbtn').forEach((b) => b.classList.toggle('on', b.dataset.len === 'all' ? whole : !whole && Number(b.dataset.len) === Math.round(st.len)));
   }
   function paintPos() { $('#sec-pos').style.left = Math.min(100, (st.position / total()) * 100) + '%'; }
   function paintPreview() { $('#sec-preview').textContent = st.preview && !st.paused ? '❚❚ Stop preview' : '▶ Preview section'; }
-  $('#sec-lens').innerHTML = [15, 20, 30, 45].map((n) => `<button class="btn small lenbtn" data-len="${n}">${n} s</button>`).join('');
-  $('#sec-lens').onclick = (e) => { const b = e.target.closest('.lenbtn'); if (b) { st.len = Number(b.dataset.len); clamp(); paint(); } };
+  $('#sec-lens').innerHTML = [15, 30, 60].map((n) => `<button class="btn small lenbtn" data-len="${n}">${n < 60 ? n + ' s' : '1 min'}</button>`).join('')
+    + '<button class="btn small lenbtn" data-len="all">Whole song</button>';
+  $('#sec-lens').onclick = (e) => {
+    const b = e.target.closest('.lenbtn'); if (!b) return;
+    if (b.dataset.len === 'all') {
+      if (!st.durationKnown) { note(kind === 'spotify' ? 'Press Preview (or play) once so Keycraft knows how long the song is.' : 'The video is still loading. Try again in a moment.'); return; }
+      st.start = 0; st.len = Math.min(MAX_LEN, st.duration);
+    } else st.len = Number(b.dataset.len);
+    clamp(); paint();
+  };
   document.querySelectorAll('[data-nudge]').forEach((b) => (b.onclick = () => { st.start += Number(b.dataset.nudge); clamp(); paint(); }));
   $('#sec-here').onclick = () => { st.start = Math.floor(st.position); clamp(); paint(); };
 
