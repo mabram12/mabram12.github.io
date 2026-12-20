@@ -5,7 +5,7 @@
   "kicker": "Live interactive artist · London",
   "headlineHand": "you add to",
   "headline": "my canvas",
-  "easelTag": "light in the darkness",
+  "easelTag": "live at the Sheba gala",
   "tagline": "Live, interactive art for your most meaningful moments. Your guests add their words to my canvas, and you take home one bespoke painting full of love.",
   "quote": "We are always able to find the light in the darkness.",
   "steps": [
@@ -47,120 +47,188 @@
   "shippingFee": 4.5,
   "freeShippingOver": 80,
   "shipping": "Carefully packed and sent tracked.",
-  "shopIntro": "Originals, limited editions and Judaica from the canvas.",
-  "portrait": "gen:words:30:600:750"
+  "shopIntro": "Judaica, limited editions and live event paintings, straight from the canvas.",
+  "portrait": "img/painting-hope-unite.jpg",
+  "eventsHero": "img/gala-venue.jpg",
+  "storyImages": [
+   "img/hearts-guest.jpg",
+   "img/painting-hope-unite.jpg",
+   "img/sheba-canvas.jpg"
+  ]
  },
  "artworks": [
   {
    "id": "a1",
-   "title": "Light in the Darkness",
-   "collection": "Words of hope",
+   "title": "Sheba Gala canvas",
+   "collection": "Live events",
    "year": "",
-   "medium": "Acrylic, with words painted by guests",
+   "medium": "Live interactive painting, London 2025",
    "size": "",
    "featured": true,
    "sold": false,
-   "story": "Words of hope painted onto the canvas by guests. The original was auctioned at Sotheby's, with all money raised going to the kibbutzim.\n\nA sample image standing in for the real photo. Replace it in the Host studio.",
+   "story": "Painted live at the Sheba Tel HaShomer UK Dinner in London, 2025. Guests added words of hope, courage and resilience to the canvas, and the finished painting was auctioned for Sheba Medical Center.",
    "images": [
-    "gen:words:3:600:760"
+    "img/sheba-canvas.jpg",
+    "img/sheba-hope-life.jpg",
+    "img/sheba-strength.jpg"
    ]
   },
   {
    "id": "a2",
-   "title": "Sheba Gala, London",
-   "collection": "Live events",
+   "title": "Light in the Darkness",
+   "collection": "Words of hope",
    "year": "",
    "medium": "Live interactive painting",
    "size": "",
-   "featured": false,
+   "featured": true,
    "sold": false,
-   "story": "Painted live at an evening for Sheba Medical Center, Tel HaShomer, then auctioned for the cause.\n\nA sample image standing in for the real photo. Replace it in the Host studio.",
+   "story": "Words of hope painted onto the canvas by guests at events. The original LIGHT IN THE DARKNESS artwork was auctioned at Sotheby's, with all money raised going to the kibbutzim.",
    "images": [
-    "gen:words:5:600:760"
+    "img/painting-hope-unite.jpg",
+    "img/canvas-hope-tikva.jpg",
+    "img/canvas-de.jpg"
    ]
   },
   {
    "id": "a3",
-   "title": "Your Celebration",
+   "title": "Full of Love",
    "collection": "Live events",
    "year": "",
    "medium": "Live interactive painting",
    "size": "",
-   "featured": false,
+   "featured": true,
    "sold": false,
-   "story": "Guests at a family celebration added their messages, then took home one bespoke painting full of love.\n\nA sample image standing in for the real photo. Replace it in the Host studio.",
+   "story": "A live interactive painting at a family celebration. Every guest added a heart, and the family left with one bespoke painting full of love from family and friends.",
    "images": [
-    "gen:words:8:600:760"
+    "img/hearts-canvas.jpg",
+    "img/hearts-guest.jpg",
+    "img/hearts-event.jpg"
    ]
   },
   {
    "id": "a4",
-   "title": "Resilience",
-   "collection": "Originals",
+   "title": "Courage, Am Yisrael Chai",
+   "collection": "Details",
    "year": "",
-   "medium": "Acrylic on canvas",
+   "medium": "Detail, Sheba Gala canvas",
    "size": "",
    "featured": false,
    "sold": false,
-   "story": "A sample image standing in for the real photo. Replace it in the Host studio.",
+   "story": "Painted live at the Sheba Tel HaShomer UK Dinner in London, 2025. Guests added words of hope, courage and resilience to the canvas, and the finished painting was auctioned for Sheba Medical Center.",
    "images": [
-    "gen:swirls:6:600:760"
+    "img/sheba-courage.jpg"
    ]
   },
   {
    "id": "a5",
-   "title": "Messages to the Kotel",
-   "collection": "Words of hope",
+   "title": "Hope, Life, Tikva",
+   "collection": "Details",
    "year": "",
-   "medium": "Interactive project",
+   "medium": "Detail, Sheba Gala canvas",
    "size": "",
    "featured": false,
    "sold": false,
-   "story": "80 messages from the community, hand delivered to the Kotel in Jerusalem.\n\nA sample image standing in for the real photo. Replace it in the Host studio.",
+   "story": "Painted live at the Sheba Tel HaShomer UK Dinner in London, 2025. Guests added words of hope, courage and resilience to the canvas, and the finished painting was auctioned for Sheba Medical Center.",
    "images": [
-    "gen:words:11:600:760"
+    "img/sheba-hope-life.jpg"
    ]
   },
   {
    "id": "a6",
-   "title": "Palette Knife Study",
-   "collection": "Palette knife",
+   "title": "Hope · Tikva",
+   "collection": "Words of hope",
    "year": "",
-   "medium": "Palette knife, acrylic",
+   "medium": "Detail, Light in the Darkness",
    "size": "",
    "featured": false,
    "sold": false,
-   "story": "From the next DA project, now in the making.\n\nA sample image standing in for the real photo. Replace it in the Host studio.",
+   "story": "Words of hope painted onto the canvas by guests at events. The original LIGHT IN THE DARKNESS artwork was auctioned at Sotheby's, with all money raised going to the kibbutzim.",
    "images": [
-    "gen:mosaic:7:600:760"
+    "img/canvas-hope-tikva.jpg"
    ]
   },
   {
    "id": "a7",
-   "title": "Courage",
-   "collection": "Originals",
+   "title": "Painting Love",
+   "collection": "Words of hope",
    "year": "",
-   "medium": "Acrylic on canvas",
+   "medium": "Live, guest adding to the canvas",
    "size": "",
    "featured": false,
    "sold": false,
-   "story": "A sample image standing in for the real photo. Replace it in the Host studio.",
+   "story": "Words of hope painted onto the canvas by guests at events. The original LIGHT IN THE DARKNESS artwork was auctioned at Sotheby's, with all money raised going to the kibbutzim.",
    "images": [
-    "gen:words:14:600:760"
+    "img/painting-love.jpg"
    ]
   },
   {
    "id": "a8",
-   "title": "Strength",
+   "title": "Hearts, live",
    "collection": "Live events",
    "year": "",
    "medium": "Live interactive painting",
    "size": "",
    "featured": false,
    "sold": false,
-   "story": "A sample image standing in for the real photo. Replace it in the Host studio.",
+   "story": "A live interactive painting at a family celebration. Every guest added a heart, and the family left with one bespoke painting full of love from family and friends.",
    "images": [
-    "gen:words:17:600:760"
+    "img/hearts-guest.jpg"
+   ]
+  },
+  {
+   "id": "a9",
+   "title": "Love (detail)",
+   "collection": "Details",
+   "year": "",
+   "medium": "Detail, Sheba Gala canvas",
+   "size": "",
+   "featured": false,
+   "sold": false,
+   "story": "Painted live at the Sheba Tel HaShomer UK Dinner in London, 2025. Guests added words of hope, courage and resilience to the canvas, and the finished painting was auctioned for Sheba Medical Center.",
+   "images": [
+    "img/sheba-love-detail.jpg"
+   ]
+  },
+  {
+   "id": "a10",
+   "title": "Every heart counts",
+   "collection": "Live events",
+   "year": "",
+   "medium": "Live interactive painting",
+   "size": "",
+   "featured": false,
+   "sold": false,
+   "story": "A live interactive painting at a family celebration. Every guest added a heart, and the family left with one bespoke painting full of love from family and friends.",
+   "images": [
+    "img/hearts-brush.jpg"
+   ]
+  },
+  {
+   "id": "a11",
+   "title": "Strength",
+   "collection": "Details",
+   "year": "",
+   "medium": "Detail, Sheba Gala canvas",
+   "size": "",
+   "featured": false,
+   "sold": false,
+   "story": "Painted live at the Sheba Tel HaShomer UK Dinner in London, 2025. Guests added words of hope, courage and resilience to the canvas, and the finished painting was auctioned for Sheba Medical Center.",
+   "images": [
+    "img/sheba-strength.jpg"
+   ]
+  },
+  {
+   "id": "a12",
+   "title": "The final layers",
+   "collection": "Words of hope",
+   "year": "",
+   "medium": "Detail, Light in the Darkness",
+   "size": "",
+   "featured": false,
+   "sold": false,
+   "story": "Words of hope painted onto the canvas by guests at events. The original LIGHT IN THE DARKNESS artwork was auctioned at Sotheby's, with all money raised going to the kibbutzim.",
+   "images": [
+    "img/canvas-de.jpg"
    ]
   }
  ],
@@ -175,7 +243,8 @@
    "artworkId": "a1",
    "short": "From the original auctioned at Sotheby's",
    "images": [
-    "gen:words:3:600:760"
+    "img/challah-cover.jpg",
+    "img/challah-cover-2.jpg"
    ],
    "description": "Words of hope painted onto Deborah's canvas, now on a challah cover. The original artwork was auctioned at Sotheby's, with all money raised going to the kibbutzim.\n\nLimited restocks sell out fast. Message to secure yours.",
    "options": [],
@@ -191,7 +260,7 @@
    "artworkId": "",
    "short": "Part 1 of the DA HOME project",
    "images": [
-    "gen:words:21:600:760"
+    "img/da-home.svg"
    ],
    "description": "The first DA HOME limited edition is coming soon. Join the waiting list to hear first.",
    "options": [],
@@ -207,43 +276,13 @@
    "artworkId": "a3",
    "short": "Your guests add to the canvas, you keep the painting",
    "images": [
-    "gen:words:8:600:760"
+    "img/hearts-event.jpg",
+    "img/hearts-canvas.jpg",
+    "img/sheba-canvas.jpg"
    ],
    "description": "Deborah paints live at your event while your guests add their own words and wishes to the canvas. You leave with one bespoke painting full of love from your family and friends.",
    "options": [],
    "details": "Weddings, simchas, galas and corporate events\nLondon and worldwide"
-  },
-  {
-   "id": "p4",
-   "title": "Words of Hope print (sample)",
-   "type": "Print",
-   "price": 45,
-   "stock": "",
-   "artworkId": "a5",
-   "short": "Sample listing: set your own prints and prices",
-   "images": [
-    "gen:words:11:600:760"
-   ],
-   "description": "An example of a print listing with sizes and frames. Edit or remove it in the Host studio.",
-   "options": [
-    {
-     "name": "Size",
-     "values": [
-      "A4",
-      "A3 (+20)",
-      "A2 (+45)"
-     ]
-    },
-    {
-     "name": "Frame",
-     "values": [
-      "No frame",
-      "Black frame (+35)",
-      "White frame (+35)"
-     ]
-    }
-   ],
-   "details": "Archival giclée print\nSigned"
   }
  ]
 }

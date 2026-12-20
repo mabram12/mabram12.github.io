@@ -42,7 +42,7 @@
   // ---------- cards ----------
   function artCard(a, i) {
     const p = productFor(a);
-    return `<figure class="art" style="--c:${col(i)}" data-go="#/art/${a.id}">
+    return `<figure class="art" data-reveal style="--c:${col(i)}" data-go="#/art/${a.id}">
       <img src="${firstImg(a)}" alt="${esc(a.title)}" loading="lazy">
       <figcaption class="cap"><b>${esc(a.title)}</b><span class="muted small">${esc([a.medium, a.year].filter(Boolean).join(" · "))}</span>
       ${a.sold ? ` <span class="badge sold">Sold</span>` : p && buyable(p) ? ` <span class="badge">${esc(Store.money(Store.unitPrice(p, {})))}</span>` : ""}
@@ -50,7 +50,7 @@
   }
   function prodCard(p, i) {
     const so = soldOut(p);
-    return `<a class="prod" href="#/product/${p.id}" style="--c:${col(i)}">
+    return `<a class="prod" data-reveal href="#/product/${p.id}" style="--c:${col(i)}">
       <div class="pic"><img src="${firstImg(p)}" alt="${esc(p.title)}" loading="lazy"></div>
       ${so ? `<span class="badge sold">Sold out</span>` : p.comingSoon ? `<span class="badge soon">Coming soon</span>` : p.type ? `<span class="badge">${esc(p.type)}</span>` : ""}
       <div class="info"><b>${esc(p.title)}</b><span class="muted small">${esc(p.short || "")}</span><span class="price">${esc(priceText(p))}</span></div></a>`;
@@ -60,29 +60,42 @@
   const MARQUEE = ["hope", "love", "courage", "strength", "light in the darkness", "together", "family", "resilience", "bring them home", "you add to my canvas"];
   function home() {
     setTab("home"); view.classList.add("full");
-    const s = S(), art = visibleArt(), feat = art.find(a => a.featured) || art[0], prods = visibleProducts().slice(0, 4);
+    const s = S(), art = visibleArt(), feat = art.filter(a => a.featured).concat(art).filter((a, i, l) => l.indexOf(a) === i), prods = visibleProducts().slice(0, 4);
+    const col3 = feat.slice(0, 3), storyImgs = (s.storyImages && s.storyImages.length ? s.storyImages : feat.slice(0, 3).map(a => (a.images || [])[0]));
+    const steps = s.steps || [];
     view.innerHTML = `
       <section class="stage"><div class="heroIn">
         <div>
           <div class="eyebrow" style="color:var(--sun)">${esc(s.kicker || "")}</div>
-          <h1><span class="hand">${esc(s.headlineHand || "")}</span>${esc(s.headline || s.name)}</h1>
+          <h1><span class="ln"><span class="hand">${esc(s.headlineHand || "")}</span></span><span class="ln"><span>${esc(s.headline || s.name)}</span></span></h1>
           <p class="lead">${esc(s.tagline || "")}</p>
-          <div class="ctas"><a class="btn glow" href="#/events">Book a live event</a><a class="btn ghost" style="color:#fff" href="#/shop">Shop the collection</a></div>
+          <div class="ctas"><a class="btn glow" href="#/events">Book a live event</a><a class="btn ghost" style="color:#fff" href="#/gallery">See the work</a></div>
+          <div class="scrollHint">Scroll</div>
         </div>
-        ${feat ? `<a class="easel" href="#/art/${feat.id}"><div class="canvas"><img src="${firstImg(feat)}" alt="${esc(feat.title)}"></div><span class="tag">${esc(s.easelTag || feat.title)}</span></a>` : ""}
+        <div class="collage" data-tilt><div class="stack">
+          ${col3.map((a, i) => `<figure class="c${i + 1}" data-speed="${[0.12, 0.28, 0.06][i]}" data-rot="${[-4, 5, -1.5][i]}"><a href="#/art/${a.id}"><img src="${firstImg(a)}" alt="${esc(a.title)}"></a></figure>`).join("")}
+          ${s.easelTag ? `<span class="tag">${esc(s.easelTag)}</span>` : ""}
+        </div></div>
       </div></section>
       <div class="marquee" aria-hidden="true"><div>${MARQUEE.concat(MARQUEE, MARQUEE, MARQUEE).map((w, i) => `<span>${i % 2 ? "<i>✦</i> " : ""}${esc(w)}</span>`).join("")}</div></div>
+      ${steps.length ? `<section class="story" data-story><div class="storyPin">
+        <div class="storyMedia">${steps.map((t, i) => `<img class="storyImg${i ? "" : " on"}" src="${Store.img(storyImgs[i % storyImgs.length])}" alt="">`).join("")}</div>
+        <div><div class="eyebrow">Live interactive art</div><h2 style="color:#fff">How it works</h2>
+          <div class="storySteps">${steps.map((t, i) => `<div class="storyStep${i ? "" : " on"}"><em>0${i + 1}</em><b>${esc(t.title)}</b><p>${esc(t.text)}</p></div>`).join("")}</div>
+          <a class="btn glow" style="margin-top:24px" href="#/events">Book your event</a></div>
+        <div class="storyBar"><i></i></div></div></section>` : ""}
       <div class="wrap">
-        <section class="section"><div class="sectionHead"><div><div class="eyebrow">Live interactive art</div><h2>How it works</h2></div><a class="btn sm ghost" href="#/events">Book your event ›</a></div>
-          <div class="steps">${(s.steps || []).map((t, i) => `<div style="--c:${["var(--magenta)", "var(--violet)", "var(--sky)"][i % 3]}"><b>${esc(t.title)}</b>${esc(t.text)}</div>`).join("")}</div></section>
-        ${prods.length ? `<section class="section"><div class="sectionHead"><div><div class="eyebrow">Shop</div><h2>Take a piece home</h2></div><a class="btn sm ghost" href="#/shop">Shop all ›</a></div><div class="grid">${prods.map(prodCard).join("")}</div></section>` : ""}
+        ${prods.length ? `<section class="section"><div class="sectionHead" data-reveal><div><div class="eyebrow">Shop</div><h2>Take a piece home</h2></div><a class="btn sm ghost" href="#/shop">Shop all ›</a></div><div class="grid" data-stagger>${prods.map(prodCard).join("")}</div></section>` : ""}
       </div>
-      ${s.quote ? `<section class="quote"><p>${esc(s.quote)}</p><small>${esc(s.artist || "")}</small></section>` : ""}
+      ${s.quote ? `<section class="quote"><p data-words>${esc(s.quote)}</p><small>${esc(s.artist || "")}</small></section>` : ""}
+      <section class="rail" data-rail><div class="railPin">
+        <div class="railHead"><div><div class="eyebrow">Gallery</div><h2>From the canvas</h2></div><a class="btn sm ghost" href="#/gallery">Full gallery ›</a></div>
+        <div class="railTrack">${art.map(a => `<a class="railCard" href="#/art/${a.id}"><div class="ph"><img src="${firstImg(a)}" alt="${esc(a.title)}" loading="lazy"></div><b>${esc(a.title)}</b><small>${esc(a.medium || a.collection || "")}</small></a>`).join("")}</div>
+      </div></section>
+      ${feat.length >= 3 ? `<section class="band">${feat.slice(0, 3).map((a, i) => `<a href="#/art/${a.id}"><img src="${Store.img((a.images || [])[1] || a.images[0])}" alt="${esc(a.title)}" data-speed="${0.08 + i * 0.03}"><span>${esc(a.title)}</span></a>`).join("")}</section>` : ""}
       <div class="wrap">
-        <section class="section"><div class="sectionHead"><div><div class="eyebrow">Gallery</div><h2>From the canvas</h2></div><a class="btn sm ghost" href="#/gallery">Full gallery ›</a></div>
-          <div class="strip">${art.slice(0, 12).map(a => `<a href="#/art/${a.id}"><img src="${firstImg(a)}" alt="${esc(a.title)}"></a>`).join("")}</div></section>
-        <section class="section promise">${(s.promises || []).map(p => `<div><b>${esc(p.title)}</b>${esc(p.text)}</div>`).join("")}</section>
-        ${igName() ? `<section class="section" style="text-align:center"><div class="eyebrow">Follow the journey</div><h2>@${esc(igName())}</h2><p class="muted">Events, new originals and behind the scenes.</p><a class="btn" target="_blank" rel="noopener" href="https://www.instagram.com/${esc(igName())}/">Follow on Instagram</a></section>` : ""}
+        <section class="section promise" data-stagger>${(s.promises || []).map(p => `<div data-reveal><b>${esc(p.title)}</b>${esc(p.text)}</div>`).join("")}</section>
+        ${igName() ? `<section class="section" style="text-align:center" data-reveal><div class="eyebrow">Follow the journey</div><h2>@${esc(igName())}</h2><p class="muted">Events, new originals and behind the scenes.</p><a class="btn" target="_blank" rel="noopener" href="https://www.instagram.com/${esc(igName())}/">Follow on Instagram</a></section>` : ""}
       </div>`;
   }
 
@@ -91,7 +104,7 @@
     setTab("events"); view.classList.add("full");
     const s = S(), past = visibleArt().filter(a => /event/i.test(a.collection || ""));
     view.innerHTML = `
-      <section class="stage"><div class="heroIn" style="grid-template-columns:1fr">
+      <section class="stage${s.eventsHero ? " photo" : ""}" style="${s.eventsHero ? `--hero:url('${Store.img(s.eventsHero)}')` : ""}"><div class="heroIn" style="grid-template-columns:1fr">
         <div><div class="eyebrow" style="color:var(--sun)">Live interactive art</div>
         <h1 style="font-size:clamp(48px,7.5vw,104px)"><span class="hand">your guests, my canvas,</span>one bespoke painting</h1>
         <p class="lead">${esc(s.eventsIntro || "")}</p>
@@ -99,9 +112,9 @@
       </div></section>
       <div class="wrap">
         <section class="section"><div class="sectionHead"><h2>How it works</h2></div>
-          <div class="steps">${(s.steps || []).map((t, i) => `<div style="--c:${["var(--magenta)", "var(--violet)", "var(--sky)"][i % 3]}"><b>${esc(t.title)}</b>${esc(t.text)}</div>`).join("")}</div></section>
+          <div class="steps" data-stagger>${(s.steps || []).map((t, i) => `<div data-reveal style="--c:${["var(--magenta)", "var(--violet)", "var(--sky)"][i % 3]}"><b>${esc(t.title)}</b>${esc(t.text)}</div>`).join("")}</div></section>
         <section class="section"><div class="sectionHead"><h2>Made for</h2></div>
-          <div class="typeGrid">${EVENT_TYPES.map(([t, c]) => `<div style="background:${c}"><b>${esc(t)}</b></div>`).join("")}</div></section>
+          <div class="typeGrid" data-stagger>${EVENT_TYPES.map(([t, c]) => `<div data-reveal style="background:${c}"><b>${esc(t)}</b></div>`).join("")}</div></section>
         ${past.length ? `<section class="section"><div class="sectionHead"><h2>Past events</h2><a class="btn sm ghost" href="#/gallery">Gallery ›</a></div><div class="strip">${past.map(a => `<a href="#/art/${a.id}"><img src="${firstImg(a)}" alt="${esc(a.title)}" loading="lazy"></a>`).join("")}</div></section>` : ""}
         <section class="section cols" id="enquire">
           <div><div class="eyebrow">Enquire</div><h2>Tell me about your event</h2><p class="muted">${esc(s.eventsNote || "")}</p></div>
@@ -131,8 +144,8 @@
     const list = galFilter === "All" ? art : art.filter(a => a.collection === galFilter);
     view.innerHTML = `<div class="eyebrow">Gallery</div><h1>The work</h1>
       <div class="chips">${cols.map((c, i) => `<button class="chip ${c === galFilter ? "on" : ""}" style="--c:${col(i)}" data-f="${esc(c)}">${esc(c)}</button>`).join("")}</div>
-      ${list.length ? `<div class="masonry">${list.map(artCard).join("")}</div>` : `<div class="empty"><h2>No artwork yet</h2><p class="muted">Check back soon.</p></div>`}`;
-    $$(".chip", view).forEach(b => b.onclick = () => { galFilter = b.dataset.f; gallery(); });
+      ${list.length ? `<div class="masonry" data-stagger>${list.map(artCard).join("")}</div>` : `<div class="empty"><h2>No artwork yet</h2><p class="muted">Check back soon.</p></div>`}`;
+    $$(".chip", view).forEach(b => b.onclick = () => { galFilter = b.dataset.f; gallery(); Motion.mount(view); });
   }
 
   function artDetail(id) {
@@ -143,7 +156,7 @@
     const ask = contactHref("About “" + a.title + "”", "Hi " + (s.artist || "") + ",\n\nI'd love to know more about “" + a.title + "”.\n\n");
     view.innerHTML = `<p><a href="#/gallery">‹ Gallery</a></p>
       <div class="detail">
-        <div><div class="main"><img id="big" src="${firstImg(a)}" alt="${esc(a.title)}"></div>
+        <div><div class="main" data-reveal="zoom"><img id="big" src="${firstImg(a)}" alt="${esc(a.title)}"></div>
           ${(a.images || []).length > 1 ? `<div class="thumbs">${a.images.map((r, k) => `<img src="${Store.img(r)}" data-k="${k}" class="${k ? "" : "on"}" alt="">`).join("")}</div>` : ""}</div>
         <div>
           ${a.collection ? `<span class="badge" style="--c:${col(i)}">${esc(a.collection)}</span>` : ""} ${a.sold ? `<span class="badge sold">Original sold</span>` : ""} ${isSample(a) ? `<span class="badge sample">Sample artwork</span>` : ""}
@@ -171,8 +184,8 @@
     list.sort((x, y) => soldOut(x) - soldOut(y));
     view.innerHTML = `<div class="eyebrow">Shop</div><h1>Take a piece home</h1><p class="muted">${esc(S().shopIntro || "")}</p>
       <div class="chips">${types.map((c, i) => `<button class="chip ${c === shopFilter ? "on" : ""}" style="--c:${col(i + 2)}" data-f="${esc(c)}">${esc(c)}</button>`).join("")}</div>
-      ${list.length ? `<div class="grid">${list.map(prodCard).join("")}</div>` : `<div class="empty"><h2>The shop is restocking</h2><p class="muted">New pieces are on their way.</p></div>`}`;
-    $$(".chip", view).forEach(b => b.onclick = () => { shopFilter = b.dataset.f; shop(); });
+      ${list.length ? `<div class="grid" data-stagger>${list.map(prodCard).join("")}</div>` : `<div class="empty"><h2>The shop is restocking</h2><p class="muted">New pieces are on their way.</p></div>`}`;
+    $$(".chip", view).forEach(b => b.onclick = () => { shopFilter = b.dataset.f; shop(); Motion.mount(view); });
   }
 
   function product(id) {
@@ -185,7 +198,7 @@
     const maxQ = p.stock === "" || p.stock == null ? 99 : Math.max(0, +p.stock);
     view.innerHTML = `<p><a href="#/shop">‹ Shop</a></p>
       <div class="detail">
-        <div><div class="main"><img id="big" src="${firstImg(p)}" alt="${esc(p.title)}"></div>
+        <div><div class="main" data-reveal="zoom"><img id="big" src="${firstImg(p)}" alt="${esc(p.title)}"></div>
           ${(p.images || []).length > 1 ? `<div class="thumbs">${p.images.map((r, k) => `<img src="${Store.img(r)}" class="${k ? "" : "on"}" alt="">`).join("")}</div>` : ""}</div>
         <div>
           ${p.type ? `<span class="badge" style="--c:var(--purple)">${esc(p.type)}</span>` : ""} ${isSample(p) ? `<span class="badge sample">Sample listing</span>` : ""}
@@ -320,6 +333,7 @@
     ({ "": home, events, gallery, art: () => artDetail(id), shop, product: () => product(id), cart: cartView, order: orderView, about,
        host: () => window.Host ? Host.view(view, setTab) : notFound() }[page] || notFound)();
     if (!route.first) window.scrollTo(0, 0); route.first = false;
+    if (window.Motion) Motion.mount(view);
   }
   window.addEventListener("hashchange", route);
   Store.load().then(() => { route.first = true; route(); });
