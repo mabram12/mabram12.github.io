@@ -3,6 +3,7 @@ import { parseSong, midiName } from './music.js';
 import { arrange, asciiTab, LEVELS } from './arrange.js';
 import { renderTab } from './tabview.js';
 import { Player } from './synth.js';
+import { createSpotifySection } from './spotify.js';
 import { detectKey, decodeToMono, transcribe, notesToSong, packSong, unpackSong, MAX_SECONDS } from './analyze.js';
 
 const $ = (s) => document.querySelector(s);
@@ -377,18 +378,20 @@ async function startRecording(name, extra = {}) {
   recorder = new MediaRecorder(stream);
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const started = Date.now();
+  const maxSec = extra.maxSec || 45;
   modal.open(extra.title || 'Recording', [extra.hint || 'Play, sing or hum the tune. Tap “Stop & analyse” when done.']);
   modal.step(0);
   $('#m-stop').hidden = false;
   const timer = setInterval(() => {
     const s = (Date.now() - started) / 1000;
-    modal.progress(s / 45);
-    modal.msg(`${s.toFixed(0)} s of 45 s`);
-    if (s >= 45 && recorder.state === 'recording') recorder.stop();
+    modal.progress(Math.min(1, s / maxSec));
+    if (!extra.quietTimer) modal.msg(`${s.toFixed(0)} s of ${maxSec} s`);
+    if (s >= maxSec && recorder.state === 'recording') recorder.stop();
   }, 200);
   recorder.onstop = () => {
     clearInterval(timer);
     stream.getTracks().forEach((t) => t.stop());
+    if (extra.onEnded) extra.onEnded();
     if (cancelled) return;
     const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
     const d = new Date();
@@ -396,6 +399,7 @@ async function startRecording(name, extra = {}) {
   };
   $('#m-stop').onclick = () => recorder.state === 'recording' && recorder.stop();
   recorder.start(250);
+  if (extra.onStarted) extra.onStarted(() => recorder && recorder.state === 'recording' && recorder.stop());
 }
 $('#rec').addEventListener('click', () => startRecording());
 
@@ -413,7 +417,10 @@ async function openSpotify(id, hint) {
   for (const v of ['#home', '#song']) $(v).hidden = true;
   $('#spotify').hidden = false;
   window.scrollTo(0, 0);
-  $('#sp-embed').src = `https://open.spotify.com/embed/track/${id}?utm_source=generator&theme=0`;
+  if (!spotSection || spotSection.state.id !== id) {
+    if (spotSection) spotSection.destroy();
+    spotSection = createSpotifySection(id);
+  }
   let name = spotifyNames[id] || (hint || '').replace(/https?:\/\/\S+/g, '').trim();
   const paint = () => {
     $('#sp-title').textContent = name || 'Spotify song';
@@ -435,8 +442,38 @@ async function openSpotify(id, hint) {
       }
     } catch { /* oEmbed blocked: user can type the name */ }
   }
-  $('#sp-listen').onclick = () => startRecording($('#sp-name').value.trim() || name || 'Spotify song', {
-    title: 'Listening', hint: 'Press play on Spotify, out loud. Tap “Stop & analyse” after the part you want to learn.', meta: { spotifyId: id },
+  $('#sp-listen').onclick = () => listenToSection(id, $('#sp-name').value.trim() || name || 'Spotify song');
+}
+let spotSection = null;
+const fmtT = (x) => { x = Math.max(0, Math.round(x)); return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
+function listenToSection(id, name) {
+  const sec = spotSection;
+  if (!sec || !sec.controllable) {
+    startRecording(name, { title: 'Listening', hint: 'Press play on the Spotify player, out loud. Tap “Stop & analyse” after the part you want to learn.', meta: { spotifyId: id } });
+    return;
+  }
+  const st = sec.state;
+  const start = st.start, end = st.start + st.len;
+  let begun = false;
+  startRecording(name, {
+    title: `Listening to ${fmtT(start)} – ${fmtT(end)}`,
+    hint: 'Playing your section out loud. Keep the speaker on and the room quiet.',
+    meta: { spotifyId: id, section: [start, st.len] },
+    maxSec: Math.ceil(st.len + 12),
+    quietTimer: true,
+    onStarted(stop) {
+      sec.playSection();
+      st.onUpdate = (s) => {
+        if (!s.paused && s.position >= start - 0.5 && s.position < end) begun = true;
+        if (begun) {
+          modal.progress((s.position - start) / (end - start));
+          modal.msg(`${fmtT(s.position)} of ${fmtT(end)}`);
+        }
+        if (begun && s.position >= end - 0.1) { st.onUpdate = null; sec.pause(); setTimeout(stop, 350); }
+      };
+      setTimeout(() => { if (!begun && !$('#modal').hidden) modal.msg('Spotify hasn\'t started playing. Press play on the Spotify player, or log in to Spotify in this browser.'); }, 4500);
+    },
+    onEnded() { st.onUpdate = null; sec.pause(); },
   });
 }
 function handleSpotifyText(str) {
@@ -452,6 +489,7 @@ $('#q').addEventListener('paste', (e) => {
 
 // ---------------- routing ----------------
 function route() {
+  if (spotSection && !location.hash.startsWith('#/spotify/')) spotSection.pause();
   const m = /^#\/song\/(.+)$/.exec(location.hash);
   const sp = /^#\/spotify\/([A-Za-z0-9]{22})$/.exec(location.hash);
   if (sp) { $('#spotify').hidden = true; openSpotify(sp[1], shareHint); }

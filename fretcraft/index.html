@@ -98,18 +98,28 @@
     <div class="titles"><h1 id="sp-title">Spotify song</h1><div id="sp-sub" class="muted">Shared from Spotify</div></div>
   </div>
   <section class="card spot">
-    <iframe id="sp-embed" title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+    <div id="sp-embed-host" class="embed-host"><iframe id="sp-embed" title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>
     <div id="sp-match"></div>
-    <h2>Listen along and analyse</h2>
-    <ol class="howto">
-      <li>Tap <b>Start listening</b> and allow the microphone.</li>
-      <li>Press play on the Spotify player above (or on another device), out loud through a speaker, not headphones.</li>
-      <li>After 20 to 45 seconds of the part you want to learn, tap <b>Stop &amp; analyse</b>.</li>
-    </ol>
-    <p class="fine muted">Spotify doesn't let apps read a song's audio, so Fretcraft listens through your microphone. Melodies with a clear lead (vocal or instrument) come out best; busy mixes give rougher results. You can also hum or play the tune yourself.</p>
-    <div class="spot-actions">
-      <label class="fine muted">Save as <input id="sp-name" type="text" maxlength="80"></label>
-      <button class="btn primary" id="sp-listen">● Start listening</button>
+    <div id="sp-section" class="section">
+      <div class="sec-head"><h2>Pick the part to analyse</h2><span id="sec-times" class="sec-times"></span></div>
+      <div id="sec-track" class="sec-track" aria-label="Song timeline">
+        <div id="sec-sel" class="sec-sel" title="Drag to move the section"><i class="h l" data-h="l"></i><span id="sec-len"></span><i class="h r" data-h="r"></i></div>
+        <div id="sec-pos" class="sec-pos"></div>
+      </div>
+      <div class="sec-scale"><span>0:00</span><span id="sec-mid"></span><span id="sec-dur">--:--</span></div>
+      <div class="sec-controls">
+        <div class="grp"><span class="fine muted">Start</span><button class="btn small" data-nudge="-5">−5 s</button><button class="btn small" data-nudge="-1">−1</button><button class="btn small" data-nudge="1">+1</button><button class="btn small" data-nudge="5">+5 s</button><button class="btn small" id="sec-here" title="Start the section where the song is playing now">Start here</button></div>
+        <div class="grp"><span class="fine muted">Length</span><span id="sec-lens"></span></div>
+      </div>
+      <div class="sec-controls">
+        <button class="btn" id="sec-preview">▶ Preview section</button>
+        <button class="tog" id="sec-loop">Loop preview</button>
+        <span class="grow"></span>
+        <label class="fine muted">Save as <input id="sp-name" type="text" maxlength="80"></label>
+      </div>
+      <p id="sec-note" class="fine muted"></p>
+      <button class="btn primary wide" id="sp-listen">● Listen &amp; analyse this section</button>
+      <p class="fine muted">Fretcraft plays exactly this section out loud and records it through your microphone, then analyses it. Keep the volume up and use the speaker, not headphones. Spotify doesn't let apps read a song's audio directly, which is why the microphone is used. Clear lead melodies come out best.</p>
     </div>
   </section>
 </main>
