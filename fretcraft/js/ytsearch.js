@@ -7,9 +7,11 @@ const API = 'https://www.googleapis.com/youtube/v3/';
 export function makeYouTubeSearch(prefix) {
   const keyName = prefix + 'ytKey';
   const cacheName = prefix + 'ytCache';
-  const getKey = () => localStorage.getItem(keyName) || YOUTUBE_API_KEY || '';
-  const setKey = (k) => { if (k) localStorage.setItem(keyName, k.trim()); else localStorage.removeItem(keyName); };
-  const userKey = () => !!localStorage.getItem(keyName);
+  // the hub's apps share one site, so a key saved in any of them works in all
+  const SHARED = ['fretcraft.ytKey', 'keycraft.ytKey', 'versa.ytKey'];
+  const getKey = () => localStorage.getItem(keyName) || SHARED.map((k) => localStorage.getItem(k)).find(Boolean) || YOUTUBE_API_KEY || '';
+  const setKey = (k) => { if (k) localStorage.setItem(keyName, k.trim()); else [keyName, ...SHARED].forEach((n) => localStorage.removeItem(n)); };
+  const userKey = () => !!(localStorage.getItem(keyName) || SHARED.some((k) => localStorage.getItem(k)));
   const cache = () => { try { return JSON.parse(sessionStorage.getItem(cacheName) || '{}'); } catch { return {}; } };
   const iso = (d) => {
     const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || '');
