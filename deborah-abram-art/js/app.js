@@ -12,7 +12,17 @@
   const firstImg = (x) => Store.img((x.images || [])[0]);
   const isSample = (x) => (x.images || []).some(r => String(r).startsWith("gen:"));
   const productFor = (a) => C.products.find(p => p.artworkId === a.id && !p.hidden);
-  const soldOut = (p) => p.stock !== "" && p.stock != null && +p.stock <= 0;
+  const soldOut = (p) => !p.comingSoon && p.stock !== "" && p.stock != null && +p.stock <= 0;
+  const buyable = (p) => !p.comingSoon && !p.enquire && !soldOut(p);
+  const priceText = (p) => p.comingSoon ? "Coming soon" : p.enquire ? (p.price ? "From " + Store.money(+p.price) : "Price on request") : ((p.options || []).some(o => o.values.some(v => Store.optExtra(v))) ? "From " : "") + Store.money(+p.price || 0);
+  const igName = () => (S().instagram || "").replace(/^@/, "");
+  // A way to message her about something: email if set, otherwise an Instagram DM.
+  function contactHref(subject, body) {
+    const s = S();
+    if (s.email) return `mailto:${s.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body || "")}`;
+    return igName() ? "https://ig.me/m/" + encodeURIComponent(igName()) : "#/about";
+  }
+  const contactTarget = () => (S().email ? "" : ' target="_blank" rel="noopener"');
 
   function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2200); }
   window.App = { toast, esc, render: () => route(), col };
@@ -35,41 +45,82 @@
     return `<figure class="art" style="--c:${col(i)}" data-go="#/art/${a.id}">
       <img src="${firstImg(a)}" alt="${esc(a.title)}" loading="lazy">
       <figcaption class="cap"><b>${esc(a.title)}</b><span class="muted small">${esc([a.medium, a.year].filter(Boolean).join(" · "))}</span>
-      ${a.sold ? ` <span class="badge sold">Sold</span>` : p ? ` <span class="badge" style="--c:${col(i + 2)}">${esc(Store.money(Store.unitPrice(p, {})))}</span>` : ""}
+      ${a.sold ? ` <span class="badge sold">Sold</span>` : p && buyable(p) ? ` <span class="badge">${esc(Store.money(Store.unitPrice(p, {})))}</span>` : ""}
       ${isSample(a) ? ` <span class="badge sample">Sample</span>` : ""}</figcaption></figure>`;
   }
   function prodCard(p, i) {
     const so = soldOut(p);
     return `<a class="prod" href="#/product/${p.id}" style="--c:${col(i)}">
       <div class="pic"><img src="${firstImg(p)}" alt="${esc(p.title)}" loading="lazy"></div>
-      ${so ? `<span class="badge sold">Sold out</span>` : p.type ? `<span class="badge" style="--c:${col(i + 3)}">${esc(p.type)}</span>` : ""}
-      <div class="info"><b>${esc(p.title)}</b><span class="muted small">${esc(p.short || "")}</span><span class="price">${(p.options || []).some(o => o.values.some(v => Store.optExtra(v))) ? "from " : ""}${esc(Store.money(+p.price || 0))}</span></div></a>`;
+      ${so ? `<span class="badge sold">Sold out</span>` : p.comingSoon ? `<span class="badge soon">Coming soon</span>` : p.type ? `<span class="badge">${esc(p.type)}</span>` : ""}
+      <div class="info"><b>${esc(p.title)}</b><span class="muted small">${esc(p.short || "")}</span><span class="price">${esc(priceText(p))}</span></div></a>`;
   }
 
   // ---------- views ----------
+  const MARQUEE = ["hope", "love", "courage", "strength", "light in the darkness", "together", "family", "resilience", "bring them home", "you add to my canvas"];
   function home() {
-    setTab("home");
-    const s = S(), art = visibleArt(), feat = (art.filter(a => a.featured).concat(art)).slice(0, 3), prods = visibleProducts().filter(p => !soldOut(p)).slice(0, 4);
+    setTab("home"); view.classList.add("full");
+    const s = S(), art = visibleArt(), feat = art.find(a => a.featured) || art[0], prods = visibleProducts().slice(0, 4);
     view.innerHTML = `
-      <section class="hero">
+      <section class="stage"><div class="heroIn">
         <div>
-          <span class="badge" style="--c:var(--teal)">${esc(s.kicker || "Original art · prints · gifts")}</span>
-          <h1><span class="grad">${esc(s.headline || s.name)}</span></h1>
+          <div class="eyebrow" style="color:var(--sun)">${esc(s.kicker || "")}</div>
+          <h1><span class="hand">${esc(s.headlineHand || "")}</span>${esc(s.headline || s.name)}</h1>
           <p class="lead">${esc(s.tagline || "")}</p>
-          <div class="ctas"><a class="btn" href="#/gallery">See the gallery</a><a class="btn teal" href="#/shop">Visit the shop</a></div>
+          <div class="ctas"><a class="btn glow" href="#/events">Book a live event</a><a class="btn ghost" style="color:#fff" href="#/shop">Shop the collection</a></div>
         </div>
-        <div class="heroArt">${feat.map((a, i) => `<a class="tile t${i + 1}" href="#/art/${a.id}"><img src="${firstImg(a)}" alt="${esc(a.title)}"></a>`).join("")}</div>
-      </section>
-      ${prods.length ? `<section class="section"><div class="sectionHead"><h2>Fresh in the shop</h2><a class="btn sm ghost" href="#/shop">Shop all ›</a></div><div class="grid">${prods.map(prodCard).join("")}</div></section>` : ""}
-      <section class="section"><div class="sectionHead"><h2>From the studio</h2><a class="btn sm ghost" href="#/gallery">Full gallery ›</a></div>
-        <div class="strip">${art.slice(0, 12).map(a => `<a href="#/art/${a.id}"><img src="${firstImg(a)}" alt="${esc(a.title)}" loading="lazy"></a>`).join("")}</div></section>
-      <section class="section promise">
-        <div style="background:var(--pink)"><b>🎨 Made by hand</b>${esc(s.promise1 || "Every original is painted by hand in the studio.")}</div>
-        <div style="background:var(--orange)"><b>✍️ Signed</b>${esc(s.promise2 || "Originals and prints are signed by the artist.")}</div>
-        <div style="background:var(--teal)"><b>📦 Packed with care</b>${esc(s.promise3 || "Wrapped safely and posted with tracking.")}</div>
-        <div style="background:var(--purple)"><b>💌 Commissions</b>${esc(s.promise4 || "Want something special? Get in touch.")}</div>
-      </section>
-      ${s.instagram ? `<section class="section panel" style="text-align:center"><h2>Follow along</h2><p class="muted">New work, works in progress and studio days on Instagram.</p><a class="btn purple" target="_blank" rel="noopener" href="https://www.instagram.com/${esc(s.instagram.replace(/^@/, ""))}/">@${esc(s.instagram.replace(/^@/, ""))}</a></section>` : ""}`;
+        ${feat ? `<a class="easel" href="#/art/${feat.id}"><div class="canvas"><img src="${firstImg(feat)}" alt="${esc(feat.title)}"></div><span class="tag">${esc(s.easelTag || feat.title)}</span></a>` : ""}
+      </div></section>
+      <div class="marquee" aria-hidden="true"><div>${MARQUEE.concat(MARQUEE, MARQUEE, MARQUEE).map((w, i) => `<span>${i % 2 ? "<i>✦</i> " : ""}${esc(w)}</span>`).join("")}</div></div>
+      <div class="wrap">
+        <section class="section"><div class="sectionHead"><div><div class="eyebrow">Live interactive art</div><h2>How it works</h2></div><a class="btn sm ghost" href="#/events">Book your event ›</a></div>
+          <div class="steps">${(s.steps || []).map((t, i) => `<div style="--c:${["var(--magenta)", "var(--violet)", "var(--sky)"][i % 3]}"><b>${esc(t.title)}</b>${esc(t.text)}</div>`).join("")}</div></section>
+        ${prods.length ? `<section class="section"><div class="sectionHead"><div><div class="eyebrow">Shop</div><h2>Take a piece home</h2></div><a class="btn sm ghost" href="#/shop">Shop all ›</a></div><div class="grid">${prods.map(prodCard).join("")}</div></section>` : ""}
+      </div>
+      ${s.quote ? `<section class="quote"><p>${esc(s.quote)}</p><small>${esc(s.artist || "")}</small></section>` : ""}
+      <div class="wrap">
+        <section class="section"><div class="sectionHead"><div><div class="eyebrow">Gallery</div><h2>From the canvas</h2></div><a class="btn sm ghost" href="#/gallery">Full gallery ›</a></div>
+          <div class="strip">${art.slice(0, 12).map(a => `<a href="#/art/${a.id}"><img src="${firstImg(a)}" alt="${esc(a.title)}"></a>`).join("")}</div></section>
+        <section class="section promise">${(s.promises || []).map(p => `<div><b>${esc(p.title)}</b>${esc(p.text)}</div>`).join("")}</section>
+        ${igName() ? `<section class="section" style="text-align:center"><div class="eyebrow">Follow the journey</div><h2>@${esc(igName())}</h2><p class="muted">Events, new originals and behind the scenes.</p><a class="btn" target="_blank" rel="noopener" href="https://www.instagram.com/${esc(igName())}/">Follow on Instagram</a></section>` : ""}
+      </div>`;
+  }
+
+  const EVENT_TYPES = [["Weddings", "var(--magenta)"], ["Bar & Bat Mitzvahs", "var(--violet)"], ["Charity galas", "var(--ink)"], ["Corporate & brand events", "var(--sky)"], ["Birthdays & celebrations", "#ff8a00"]];
+  function events() {
+    setTab("events"); view.classList.add("full");
+    const s = S(), past = visibleArt().filter(a => /event/i.test(a.collection || ""));
+    view.innerHTML = `
+      <section class="stage"><div class="heroIn" style="grid-template-columns:1fr">
+        <div><div class="eyebrow" style="color:var(--sun)">Live interactive art</div>
+        <h1 style="font-size:clamp(48px,7.5vw,104px)"><span class="hand">your guests, my canvas,</span>one bespoke painting</h1>
+        <p class="lead">${esc(s.eventsIntro || "")}</p>
+        <div class="ctas"><a class="btn glow" href="#enquire" onclick="document.getElementById('enquire').scrollIntoView({behavior:'smooth'});return false">Check my date</a></div></div>
+      </div></section>
+      <div class="wrap">
+        <section class="section"><div class="sectionHead"><h2>How it works</h2></div>
+          <div class="steps">${(s.steps || []).map((t, i) => `<div style="--c:${["var(--magenta)", "var(--violet)", "var(--sky)"][i % 3]}"><b>${esc(t.title)}</b>${esc(t.text)}</div>`).join("")}</div></section>
+        <section class="section"><div class="sectionHead"><h2>Made for</h2></div>
+          <div class="typeGrid">${EVENT_TYPES.map(([t, c]) => `<div style="background:${c}"><b>${esc(t)}</b></div>`).join("")}</div></section>
+        ${past.length ? `<section class="section"><div class="sectionHead"><h2>Past events</h2><a class="btn sm ghost" href="#/gallery">Gallery ›</a></div><div class="strip">${past.map(a => `<a href="#/art/${a.id}"><img src="${firstImg(a)}" alt="${esc(a.title)}" loading="lazy"></a>`).join("")}</div></section>` : ""}
+        <section class="section cols" id="enquire">
+          <div><div class="eyebrow">Enquire</div><h2>Tell me about your event</h2><p class="muted">${esc(s.eventsNote || "")}</p></div>
+          <form class="f panel" id="evF">
+            <div class="two"><label>Your name<input name="name" required autocomplete="name"></label><label>Email<input name="email" type="email" required autocomplete="email"></label></div>
+            <div class="two"><label>Type of event<select name="type">${EVENT_TYPES.map(([t]) => `<option>${esc(t)}</option>`).join("")}<option>Something else</option></select></label><label>Date<input name="date" type="date"></label></div>
+            <div class="two"><label>Venue / city<input name="venue"></label><label>Number of guests<input name="guests" type="number" min="1"></label></div>
+            <label>Anything else? <span class="muted">(the cause, colours, words that matter to you)</span><textarea name="msg" rows="4"></textarea></label>
+            <button class="btn glow">Send enquiry</button>
+            <p class="muted small" id="evNote">${s.email ? "This opens your email app with everything filled in." : "This copies your enquiry, then opens Instagram so you can paste it to me."}</p>
+          </form></section>
+      </div>`;
+    $("#evF").onsubmit = (e) => {
+      e.preventDefault();
+      const f = Object.fromEntries(new FormData(e.target));
+      const body = `Event enquiry\n\nName: ${f.name}\nEmail: ${f.email}\nEvent: ${f.type}\nDate: ${f.date || "TBC"}\nVenue: ${f.venue || "TBC"}\nGuests: ${f.guests || "TBC"}\n\n${f.msg || ""}`;
+      if (S().email) location.href = contactHref("Live event enquiry: " + f.type + (f.date ? " on " + f.date : ""), body);
+      else { navigator.clipboard.writeText(body).catch(() => {}); toast("Enquiry copied: paste it in your message"); window.open(contactHref(), "_blank", "noopener"); }
+    };
   }
 
   let galFilter = "All";
@@ -78,7 +129,7 @@
     const art = visibleArt(), cols = ["All", ...new Set(art.map(a => a.collection).filter(Boolean))];
     if (!cols.includes(galFilter)) galFilter = "All";
     const list = galFilter === "All" ? art : art.filter(a => a.collection === galFilter);
-    view.innerHTML = `<h1><span class="grad">Gallery</span></h1>
+    view.innerHTML = `<div class="eyebrow">Gallery</div><h1>The work</h1>
       <div class="chips">${cols.map((c, i) => `<button class="chip ${c === galFilter ? "on" : ""}" style="--c:${col(i)}" data-f="${esc(c)}">${esc(c)}</button>`).join("")}</div>
       ${list.length ? `<div class="masonry">${list.map(artCard).join("")}</div>` : `<div class="empty"><h2>No artwork yet</h2><p class="muted">Check back soon.</p></div>`}`;
     $$(".chip", view).forEach(b => b.onclick = () => { galFilter = b.dataset.f; gallery(); });
@@ -89,7 +140,7 @@
     const art = visibleArt(), i = art.findIndex(a => a.id === id), a = art[i];
     if (!a) return notFound();
     const p = productFor(a), prev = art[(i - 1 + art.length) % art.length], next = art[(i + 1) % art.length], s = S();
-    const ask = s.email ? `mailto:${s.email}?subject=${encodeURIComponent("About “" + a.title + "”")}&body=${encodeURIComponent("Hi " + (s.artist || "") + ",\n\nI'd love to know more about “" + a.title + "”.\n\n")}` : "#/about";
+    const ask = contactHref("About “" + a.title + "”", "Hi " + (s.artist || "") + ",\n\nI'd love to know more about “" + a.title + "”.\n\n");
     view.innerHTML = `<p><a href="#/gallery">‹ Gallery</a></p>
       <div class="detail">
         <div><div class="main"><img id="big" src="${firstImg(a)}" alt="${esc(a.title)}"></div>
@@ -100,8 +151,8 @@
           <dl class="facts">${a.medium ? `<dt>Medium</dt><dd>${esc(a.medium)}</dd>` : ""}${a.size ? `<dt>Size</dt><dd>${esc(a.size)}</dd>` : ""}${a.year ? `<dt>Year</dt><dd>${esc(a.year)}</dd>` : ""}</dl>
           ${a.story ? `<div>${para(a.story)}</div>` : ""}
           <div class="ctas" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
-            ${p ? `<a class="btn teal" href="#/product/${p.id}">${soldOut(p) ? "See in shop" : "Buy · " + esc(Store.money(Store.unitPrice(p, {})))}</a>` : ""}
-            <a class="btn ghost" href="${ask}">${a.sold ? "Ask about a print or commission" : "Enquire about this piece"}</a>
+            ${p ? `<a class="btn" href="#/product/${p.id}">${buyable(p) ? "Buy · " + esc(Store.money(Store.unitPrice(p, {}))) : "See in shop"}</a>` : ""}
+            <a class="btn ghost" href="${ask}"${contactTarget()}>${a.sold ? "Ask about a print or commission" : "Enquire about this piece"}</a>
           </div>
           <div style="display:flex;justify-content:space-between;margin-top:26px"><a href="#/art/${prev.id}">‹ ${esc(prev.title)}</a><a href="#/art/${next.id}">${esc(next.title)} ›</a></div>
         </div>
@@ -118,7 +169,7 @@
     if (!types.includes(shopFilter)) shopFilter = "All";
     const list = shopFilter === "All" ? prods : prods.filter(p => p.type === shopFilter);
     list.sort((x, y) => soldOut(x) - soldOut(y));
-    view.innerHTML = `<h1><span class="grad">Shop</span></h1><p class="muted">${esc(S().shopIntro || "")}</p>
+    view.innerHTML = `<div class="eyebrow">Shop</div><h1>Take a piece home</h1><p class="muted">${esc(S().shopIntro || "")}</p>
       <div class="chips">${types.map((c, i) => `<button class="chip ${c === shopFilter ? "on" : ""}" style="--c:${col(i + 2)}" data-f="${esc(c)}">${esc(c)}</button>`).join("")}</div>
       ${list.length ? `<div class="grid">${list.map(prodCard).join("")}</div>` : `<div class="empty"><h2>The shop is restocking</h2><p class="muted">New pieces are on their way.</p></div>`}`;
     $$(".chip", view).forEach(b => b.onclick = () => { shopFilter = b.dataset.f; shop(); });
@@ -142,35 +193,37 @@
           <div class="price" id="price" style="font-size:30px"></div>
           ${p.description ? `<div>${para(p.description)}</div>` : ""}
           <div class="opts">${(p.options || []).map(o => `<label>${esc(o.name)}<div class="seg" data-o="${esc(o.name)}">${o.values.map((v, k) => `<button type="button" class="${k ? "" : "on"}" data-v="${esc(v)}">${esc(Store.optLabel(v))}${Store.optExtra(v) ? ` <small>+${esc(Store.money(Store.optExtra(v)))}</small>` : ""}</button>`).join("")}</div></label>`).join("")}
-            ${so ? "" : `<label>Quantity<div><span class="qty"><button type="button" id="qm">−</button><span id="qv">1</span><button type="button" id="qp">+</button></span></div></label>`}</div>
-          ${so ? `<p class="note">This one has sold out. ${S().email ? `<a href="mailto:${esc(S().email)}?subject=${encodeURIComponent("Waiting list: " + p.title)}">Ask to be told if it comes back</a>.` : ""}</p>`
-               : `<button class="btn" id="add">Add to basket 🧺</button>`}
+            ${!buyable(p) ? "" : `<label>Quantity<div><span class="qty"><button type="button" id="qm">−</button><span id="qv">1</span><button type="button" id="qp">+</button></span></div></label>`}</div>
+          ${so ? `<p class="note">This one has sold out. <a href="${contactHref("Waiting list: " + p.title)}"${contactTarget()}>Ask to be told if it comes back</a>.</p>`
+            : p.comingSoon ? `<p class="note">Coming soon. Be the first to know when it drops.</p><a class="btn glow" href="${contactHref("Waiting list: " + p.title, "Please let me know when " + p.title + " is available.")}"${contactTarget()}>Join the waiting list</a>`
+            : p.enquire ? `<a class="btn glow" href="${contactHref("Order: " + p.title, "Hi, I'd love to order " + p.title + ".")}"${contactTarget()}>${S().email ? "Email to order" : "Message to order"}</a>`
+            : `<button class="btn" id="add">Add to basket</button>`}
           <dl class="facts">${p.details ? p.details.split("\n").filter(Boolean).map(l => { const [k, ...v] = l.split(":"); return v.length ? `<dt>${esc(k)}</dt><dd>${esc(v.join(":").trim())}</dd>` : `<dt>•</dt><dd>${esc(l)}</dd>`; }).join("") : ""}
             ${p.stock !== "" && p.stock != null && !so && +p.stock <= 3 ? `<dt>Stock</dt><dd>Only ${+p.stock} left</dd>` : ""}</dl>
           ${S().shipping ? `<p class="muted small">📦 ${esc(S().shipping)}</p>` : ""}
           ${art ? `<p><a href="#/art/${art.id}">See “${esc(art.title)}” in the gallery ›</a></p>` : ""}
         </div>
       </div>`;
-    const upd = () => { $("#price").textContent = Store.money(Store.unitPrice(p, opts) * (so ? 1 : qty)); if ($("#qv")) $("#qv").textContent = qty; };
+    const upd = () => { $("#price").textContent = buyable(p) ? Store.money(Store.unitPrice(p, opts) * qty) : priceText(p); if ($("#qv")) $("#qv").textContent = qty; };
     upd();
     $$(".seg", view).forEach(seg => $$("button", seg).forEach(b => b.onclick = () => { opts[seg.dataset.o] = b.dataset.v; $$("button", seg).forEach(x => x.classList.toggle("on", x === b)); upd(); }));
     if ($("#qm")) { $("#qm").onclick = () => { qty = Math.max(1, qty - 1); upd(); }; $("#qp").onclick = () => { qty = Math.min(maxQ, qty + 1); upd(); }; }
-    if ($("#add")) $("#add").onclick = () => { Store.addToCart(p.id, opts, qty); toast("Added to your basket 🎉"); };
+    if ($("#add")) $("#add").onclick = () => { Store.addToCart(p.id, opts, qty); toast("Added to your basket"); };
     const imgs = (p.images || []).map(Store.img);
     $("#big").onclick = () => lightbox(imgs.map(src => ({ src, cap: p.title })), 0);
     $$(".thumbs img", view).forEach(t => t.onclick = () => { $("#big").src = t.src; $$(".thumbs img", view).forEach(x => x.classList.toggle("on", x === t)); });
   }
 
   function cartLines() {
-    return Store.cart().map(l => ({ ...l, p: C.products.find(p => p.id === l.pid) })).filter(l => l.p);
+    return Store.cart().map(l => ({ ...l, p: C.products.find(p => p.id === l.pid) })).filter(l => l.p && buyable(l.p));
   }
   function cartView() {
     setTab("");
     const lines = cartLines(), s = S();
-    if (!lines.length) { view.innerHTML = `<div class="empty"><h1><span class="grad">Your basket is empty</span></h1><p class="muted">Find something colourful to take home.</p><a class="btn teal" href="#/shop">Go to the shop</a></div>`; return; }
+    if (!lines.length) { view.innerHTML = `<div class="empty"><h1>Your basket is empty</h1><p class="muted">Find something colourful to take home.</p><a class="btn" href="#/shop">Go to the shop</a></div>`; return; }
     const sub = lines.reduce((t, l) => t + Store.unitPrice(l.p, l.opts) * l.qty, 0), ship = lines.length ? (+s.shippingFee || 0) : 0;
     const free = s.freeShippingOver && sub >= +s.freeShippingOver, total = sub + (free ? 0 : ship);
-    view.innerHTML = `<h1><span class="grad">Your basket</span></h1>
+    view.innerHTML = `<h1>Your basket</h1>
       <div class="cols"><div class="cartList">${lines.map((l, i) => `<div class="line">
           <img src="${firstImg(l.p)}" alt="">
           <div><b>${esc(l.p.title)}</b><div class="muted small">${esc(Object.entries(l.opts).map(([k, v]) => k + ": " + Store.optLabel(v)).join(" · "))}</div>
@@ -214,8 +267,8 @@
     const pp = s.paypal ? `https://www.paypal.me/${encodeURIComponent(s.paypal.replace(/^@|.*paypal\.me\//g, ""))}/${o.total.toFixed(2)}${s.currency ? s.currency : ""}` : "";
     const igName = (s.instagram || "").replace(/^@/, ""), ig = !mail && igName ? "https://ig.me/m/" + encodeURIComponent(igName) : "";
     const single = o.items.length === 1 && o.items[0].qty === 1 && o.items[0].buyLink;
-    view.innerHTML = `<div class="panel" style="max-width:720px;margin:0 auto;border-top:8px solid var(--pink)">
-      <h1><span class="grad">Thank you, ${esc(o.customer.name.split(" ")[0])}! 🎉</span></h1>
+    view.innerHTML = `<div class="panel" style="max-width:720px;margin:0 auto;border-top:4px solid var(--magenta)">
+      <h1>Thank you, <span class="grad">${esc(o.customer.name.split(" ")[0])}</span></h1>
       <p>Your order number is <b>${esc(o.no)}</b>. ${mail || ig ? "Two quick steps to finish:" : ""}</p>
       <ol>
         ${mail ? `<li><b>Send your order</b> so ${esc(s.artist || "the artist")} has your address.<br><a class="btn teal" style="margin:8px 0" href="${mail}" id="mailBtn">Email my order ✉️</a></li>`
@@ -234,17 +287,17 @@
     const s = S();
     view.innerHTML = `<div class="about">
       <div class="portrait">${s.portrait ? `<img src="${Store.img(s.portrait)}" alt="${esc(s.artist)}">` : ""}</div>
-      <div><h1><span class="grad">Hello, I'm ${esc((s.artist || s.name).split(" ")[0])}</span></h1>
+      <div><div class="eyebrow">About</div><h1>${esc(s.artist || s.name)}</h1>
         <div style="font-size:18px">${para(s.bio || "")}</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
           ${s.email ? `<a class="btn" href="mailto:${esc(s.email)}">Email me</a>` : ""}
           ${s.instagram ? `<a class="btn purple" target="_blank" rel="noopener" href="https://www.instagram.com/${esc(s.instagram.replace(/^@/, ""))}/">Instagram</a>` : ""}
-          <a class="btn teal" href="#/shop">Shop</a></div>
-        ${s.commissions ? `<div class="panel" style="margin-top:22px;border-left:8px solid var(--orange)"><h3>Commissions</h3>${para(s.commissions)}</div>` : ""}
+          <a class="btn ghost" href="#/events">Book a live event</a></div>
+        ${s.commissions ? `<div class="panel" style="margin-top:26px;border-top:4px solid var(--violet)"><h3>Commissions</h3>${para(s.commissions)}</div>` : ""}
       </div></div>`;
   }
 
-  function notFound() { view.innerHTML = `<div class="empty"><h1><span class="grad">Oops!</span></h1><p>That page wandered off.</p><a class="btn" href="#/">Home</a></div>`; }
+  function notFound() { view.innerHTML = `<div class="empty"><h1>Oops</h1><p>That page wandered off.</p><a class="btn" href="#/">Home</a></div>`; }
 
   // ---------- lightbox ----------
   function lightbox(items, i) {
@@ -263,8 +316,8 @@
   function route() {
     C = Store.get(); chrome();
     const [, page, id] = (location.hash || "#/").split("/");
-    $("#lightbox").hidden = true;
-    ({ "": home, gallery, art: () => artDetail(id), shop, product: () => product(id), cart: cartView, order: orderView, about,
+    $("#lightbox").hidden = true; view.classList.remove("full");
+    ({ "": home, events, gallery, art: () => artDetail(id), shop, product: () => product(id), cart: cartView, order: orderView, about,
        host: () => window.Host ? Host.view(view, setTab) : notFound() }[page] || notFound)();
     if (!route.first) window.scrollTo(0, 0); route.first = false;
   }

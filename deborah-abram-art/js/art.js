@@ -22,7 +22,23 @@
     return d + "Z";
   }
   const pick = (r, a) => a[Math.floor(r() * a.length)];
+  const WORDS = ["hope", "love", "courage", "strength", "light", "together", "family", "faith", "joy", "home", "believe", "unity", "peace", "resilience", "dream", "kindness", "smile", "forever", "mazal tov", "thank you", "shine", "brave"];
+  const HANDS = ["'Segoe Print','Bradley Hand','Comic Sans MS',cursive", "'Brush Script MT','Snell Roundhand',cursive", "'Marker Felt','Chalkboard SE','Comic Sans MS',cursive", "Impact,'Arial Black',sans-serif"];
   const STYLES = {
+    words(r, P, w, h) { // interactive canvas: palette-knife colour blocks covered in guests' handwritten words + hearts
+      const V = ["#ff3d9a", "#b14cff", "#ffd400", "#3fa9ff", "#ff4b3e", "#ff8ad8", "#7ee0ff", "#fff36b"];
+      let s = `<rect width="${w}" height="${h}" fill="#fff"/>`;
+      for (let i = 0; i < 26; i++) { const x = r() * w - 60, y = r() * h - 40, ww = 80 + r() * 220, hh = 30 + r() * 90; s += `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${ww.toFixed(0)}" height="${hh.toFixed(0)}" rx="${(r() * 30).toFixed(0)}" fill="${pick(r, V)}" opacity="${(.25 + r() * .45).toFixed(2)}" transform="rotate(${((r() - .5) * 40).toFixed(0)} ${x.toFixed(0)} ${y.toFixed(0)})"/>`; }
+      for (let i = 0; i < 10; i++) s += `<path d="M${(r() * w).toFixed(0)} ${(r() * h).toFixed(0)}q${((r() - .5) * 200).toFixed(0)} ${((r() - .5) * 200).toFixed(0)} ${((r() - .5) * 300).toFixed(0)} ${((r() - .5) * 120).toFixed(0)}" stroke="${pick(r, V)}" stroke-width="${(3 + r() * 9).toFixed(0)}" fill="none" stroke-linecap="round" opacity=".8"/>`;
+      const big = pick(r, ["HOPE", "LOVE", "LIGHT", "TOGETHER", "COURAGE", "HOME"]);
+      s += `<text x="${w / 2}" y="${h * (.35 + r() * .3)}" text-anchor="middle" font-family="Impact,'Arial Black',sans-serif" font-size="${Math.min(w * 1.5 / big.length, 170).toFixed(0)}" fill="none" stroke="${pick(r, ["#24133a", "#3a1fd1", "#e0005a"])}" stroke-width="5" transform="rotate(${((r() - .5) * 14).toFixed(0)} ${w / 2} ${h / 2})">${big}</text>`;
+      for (let i = 0; i < 26; i++) {
+        const x = 20 + r() * (w - 40), y = 30 + r() * (h - 40), fs = 16 + r() * 28, word = pick(r, WORDS);
+        s += `<text x="${x.toFixed(0)}" y="${y.toFixed(0)}" font-family="${pick(r, HANDS)}" font-size="${fs.toFixed(0)}" fill="${pick(r, ["#24133a", "#e0005a", "#3a1fd1", "#d62828", "#7b2cff", "#0077b6", "#ff6a00"])}" text-anchor="middle" transform="rotate(${((r() - .5) * 50).toFixed(0)} ${x.toFixed(0)} ${y.toFixed(0)})">${word}</text>`;
+      }
+      for (let i = 0; i < 14; i++) { const x = r() * w, y = r() * h, k = 8 + r() * 16; s += `<path d="M${x} ${y + k * .3}c0-${k * .6} ${k * .9}-${k * .6} ${k * .9} 0c0-${k * .6} ${k * .9}-${k * .6} ${k * .9} 0c0 ${k * .6}-${k * .9} ${k}-${k * .9} ${k * 1.2}c0-${k * .2}-${k * .9}-${k * .6}-${k * .9}-${k * 1.2}z" fill="none" stroke="${pick(r, V.concat(["#e0005a"]))}" stroke-width="3"/>`; }
+      return s;
+    },
     blooms(r, P, w, h) { // abstract flowers
       let s = `<rect width="${w}" height="${h}" fill="${P[5]}"/>`;
       for (let i = 0; i < 5; i++) s += `<path d="${blob(r, r() * w, r() * h, 120 + r() * 140, 9)}" fill="${pick(r, P.slice(0, 5))}" opacity=".35"/>`;

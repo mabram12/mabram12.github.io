@@ -2,279 +2,248 @@
  "site": {
   "name": "Deborah Abram Art",
   "artist": "Deborah Abram",
-  "headline": "Colour for every wall",
-  "kicker": "Original art · prints · cards",
-  "tagline": "Bright, joyful paintings made by hand. Browse the gallery, then take a little colour home from the shop.",
-  "bio": "Welcome to my colourful corner! I paint to make people smile, with bold colour, playful shapes and plenty of joy.\n\nHere you'll find my original paintings, prints and cards. Every piece is packed by hand and sent with love.",
-  "commissions": "I take a small number of commissions. Tell me about the space, the colours you love and the feeling you're after, and we'll make something just for you.",
+  "kicker": "Live interactive artist · London",
+  "headlineHand": "you add to",
+  "headline": "my canvas",
+  "easelTag": "light in the darkness",
+  "tagline": "Live, interactive art for your most meaningful moments. Your guests add their words to my canvas, and you take home one bespoke painting full of love.",
+  "quote": "We are always able to find the light in the darkness.",
+  "steps": [
+   {
+    "title": "Your guests add to the canvas",
+    "text": "Throughout your event, guests write and paint their words, wishes and messages straight onto the canvas."
+   },
+   {
+    "title": "I paint it live",
+    "text": "Layer by layer, I bring every message together into one vibrant piece of art, right there in the room."
+   },
+   {
+    "title": "You take it home",
+    "text": "You leave with a bespoke painting full of love from your family and friends, and a moment no one forgets."
+   }
+  ],
+  "promises": [
+   {
+    "title": "Creating experiences globally",
+    "text": "From London to Jerusalem: if it means catching a flight, I'll be there."
+   },
+   {
+    "title": "Art with a cause",
+    "text": "Paintings created for charity galas and auctioned to support the causes behind them."
+   },
+   {
+    "title": "Every piece is unique",
+    "text": "No two canvases are alike, because no two rooms of people are."
+   }
+  ],
+  "eventsIntro": "I'm a live interactive artist. At your event, guests add their own words to my canvas while I paint, turning your celebration into a one-of-a-kind artwork.",
+  "eventsNote": "Tell me the date, the place and what the event means to you. I'll come back to you with availability and options.",
+  "bio": "I'm a live, interactive artist based in London, creating experiences globally. My signature is simple: YOU add to MY canvas.\n\nAt weddings, simchas, charity galas and gatherings, guests write their words of hope, love and strength onto my canvas while I paint. Each piece becomes a record of the people in the room.\n\nI'm often asked what inspires a new collection. It's the people around me and the moments we share.",
+  "commissions": "Want a piece built around your words, your colours or your cause? Get in touch and we'll create something just for you.",
   "email": "",
   "instagram": "deborahabramart",
   "paypal": "",
   "currency": "GBP",
   "shippingFee": 4.5,
-  "freeShippingOver": 60,
-  "shipping": "Posted within 3 working days, tracked and well wrapped.",
-  "shopIntro": "Originals, signed prints and cards. Every order is packed by hand.",
-  "portrait": "gen:faces:30:600:600"
+  "freeShippingOver": 80,
+  "shipping": "Carefully packed and sent tracked.",
+  "shopIntro": "Originals, limited editions and Judaica from the canvas.",
+  "portrait": "gen:words:30:600:750"
  },
  "artworks": [
   {
    "id": "a1",
-   "title": "Garden Party",
-   "collection": "Florals",
-   "year": "2026",
-   "medium": "Acrylic on canvas",
-   "size": "50 × 60 cm",
+   "title": "Light in the Darkness",
+   "collection": "Words of hope",
+   "year": "",
+   "medium": "Acrylic, with words painted by guests",
+   "size": "",
    "featured": true,
    "sold": false,
-   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "story": "Words of hope painted onto the canvas by guests. The original was auctioned at Sotheby's, with all money raised going to the kibbutzim.\n\nA sample image standing in for the real photo. Replace it in the Host studio.",
    "images": [
-    "gen:blooms:3:600:760"
+    "gen:words:3:600:760"
    ]
   },
   {
    "id": "a2",
-   "title": "Sunday Swirl",
-   "collection": "Abstracts",
-   "year": "2026",
-   "medium": "Acrylic on board",
-   "size": "40 × 40 cm",
-   "featured": true,
+   "title": "Sheba Gala, London",
+   "collection": "Live events",
+   "year": "",
+   "medium": "Live interactive painting",
+   "size": "",
+   "featured": false,
    "sold": false,
-   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "story": "Painted live at an evening for Sheba Medical Center, Tel HaShomer, then auctioned for the cause.\n\nA sample image standing in for the real photo. Replace it in the Host studio.",
    "images": [
-    "gen:swirls:5:600:760"
+    "gen:words:5:600:760"
    ]
   },
   {
    "id": "a3",
-   "title": "Hills After Rain",
-   "collection": "Landscapes",
-   "year": "2026",
-   "medium": "Gouache on paper",
-   "size": "30 × 40 cm",
-   "featured": true,
+   "title": "Your Celebration",
+   "collection": "Live events",
+   "year": "",
+   "medium": "Live interactive painting",
+   "size": "",
+   "featured": false,
    "sold": false,
-   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "story": "Guests at a family celebration added their messages, then took home one bespoke painting full of love.\n\nA sample image standing in for the real photo. Replace it in the Host studio.",
    "images": [
-    "gen:landscape:2:600:480"
+    "gen:words:8:600:760"
    ]
   },
   {
    "id": "a4",
-   "title": "Patchwork Sun",
-   "collection": "Abstracts",
-   "year": "2026",
+   "title": "Resilience",
+   "collection": "Originals",
+   "year": "",
    "medium": "Acrylic on canvas",
-   "size": "60 × 60 cm",
+   "size": "",
    "featured": false,
-   "sold": true,
-   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "sold": false,
+   "story": "A sample image standing in for the real photo. Replace it in the Host studio.",
    "images": [
-    "gen:mosaic:7:600:600"
+    "gen:swirls:6:600:760"
    ]
   },
   {
    "id": "a5",
-   "title": "Hello, Sunshine",
-   "collection": "Characters",
-   "year": "2026",
-   "medium": "Mixed media",
-   "size": "30 × 30 cm",
+   "title": "Messages to the Kotel",
+   "collection": "Words of hope",
+   "year": "",
+   "medium": "Interactive project",
+   "size": "",
    "featured": false,
    "sold": false,
-   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "story": "80 messages from the community, hand delivered to the Kotel in Jerusalem.\n\nA sample image standing in for the real photo. Replace it in the Host studio.",
    "images": [
-    "gen:faces:4:600:760"
+    "gen:words:11:600:760"
    ]
   },
   {
    "id": "a6",
-   "title": "Wildflower Chorus",
-   "collection": "Florals",
-   "year": "2026",
-   "medium": "Acrylic on canvas",
-   "size": "40 × 50 cm",
+   "title": "Palette Knife Study",
+   "collection": "Palette knife",
+   "year": "",
+   "medium": "Palette knife, acrylic",
+   "size": "",
    "featured": false,
    "sold": false,
-   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "story": "From the next DA project, now in the making.\n\nA sample image standing in for the real photo. Replace it in the Host studio.",
    "images": [
-    "gen:blooms:11:600:760"
+    "gen:mosaic:7:600:760"
    ]
   },
   {
    "id": "a7",
-   "title": "Orange Valley",
-   "collection": "Landscapes",
-   "year": "2026",
-   "medium": "Gouache on paper",
-   "size": "21 × 30 cm",
+   "title": "Courage",
+   "collection": "Originals",
+   "year": "",
+   "medium": "Acrylic on canvas",
+   "size": "",
    "featured": false,
    "sold": false,
-   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "story": "A sample image standing in for the real photo. Replace it in the Host studio.",
    "images": [
-    "gen:landscape:9:600:480"
+    "gen:words:14:600:760"
    ]
   },
   {
    "id": "a8",
-   "title": "Ribbon Dance",
-   "collection": "Abstracts",
-   "year": "2026",
-   "medium": "Acrylic on board",
-   "size": "30 × 40 cm",
+   "title": "Strength",
+   "collection": "Live events",
+   "year": "",
+   "medium": "Live interactive painting",
+   "size": "",
    "featured": false,
    "sold": false,
-   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "story": "A sample image standing in for the real photo. Replace it in the Host studio.",
    "images": [
-    "gen:swirls:13:600:760"
-   ]
-  },
-  {
-   "id": "a9",
-   "title": "Tile Dreams",
-   "collection": "Abstracts",
-   "year": "2026",
-   "medium": "Ink and acrylic",
-   "size": "30 × 30 cm",
-   "featured": false,
-   "sold": false,
-   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
-   "images": [
-    "gen:mosaic:16:600:600"
-   ]
-  },
-  {
-   "id": "a10",
-   "title": "Mister Marigold",
-   "collection": "Characters",
-   "year": "2026",
-   "medium": "Mixed media",
-   "size": "20 × 25 cm",
-   "featured": false,
-   "sold": false,
-   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
-   "images": [
-    "gen:faces:18:600:760"
+    "gen:words:17:600:760"
    ]
   }
  ],
  "products": [
   {
    "id": "p1",
-   "title": "Garden Party (original)",
-   "type": "Original",
-   "price": 320,
-   "stock": 1,
+   "title": "Light in the Darkness challah cover",
+   "type": "Judaica",
+   "price": "",
+   "enquire": true,
+   "stock": "",
    "artworkId": "a1",
-   "short": "Acrylic on canvas · 50 × 60 cm",
+   "short": "From the original auctioned at Sotheby's",
    "images": [
-    "gen:blooms:3:600:760"
+    "gen:words:3:600:760"
    ],
-   "description": "The one-of-a-kind original painting, signed on the back.",
+   "description": "Words of hope painted onto Deborah's canvas, now on a challah cover. The original artwork was auctioned at Sotheby's, with all money raised going to the kibbutzim.\n\nLimited restocks sell out fast. Message to secure yours.",
    "options": [],
-   "details": "Medium: Acrylic on canvas\nSize: 50 × 60 cm\nSigned by the artist\nReady to hang"
+   "details": "Material, size and price: ask when you message"
   },
   {
    "id": "p2",
-   "title": "Sunday Swirl print",
-   "type": "Print",
-   "price": 25,
+   "title": "DA HOME limited edition",
+   "type": "Limited edition",
+   "price": "",
+   "comingSoon": true,
    "stock": "",
-   "artworkId": "a2",
-   "short": "Giclée print on cotton rag paper",
+   "artworkId": "",
+   "short": "Part 1 of the DA HOME project",
    "images": [
-    "gen:swirls:5:600:760"
+    "gen:words:21:600:760"
    ],
-   "description": "A bright, archival giclée print of Sunday Swirl.",
+   "description": "The first DA HOME limited edition is coming soon. Join the waiting list to hear first.",
+   "options": [],
+   "details": ""
+  },
+  {
+   "id": "p3",
+   "title": "Live interactive painting for your event",
+   "type": "Experience",
+   "price": "",
+   "enquire": true,
+   "stock": "",
+   "artworkId": "a3",
+   "short": "Your guests add to the canvas, you keep the painting",
+   "images": [
+    "gen:words:8:600:760"
+   ],
+   "description": "Deborah paints live at your event while your guests add their own words and wishes to the canvas. You leave with one bespoke painting full of love from your family and friends.",
+   "options": [],
+   "details": "Weddings, simchas, galas and corporate events\nLondon and worldwide"
+  },
+  {
+   "id": "p4",
+   "title": "Words of Hope print (sample)",
+   "type": "Print",
+   "price": 45,
+   "stock": "",
+   "artworkId": "a5",
+   "short": "Sample listing: set your own prints and prices",
+   "images": [
+    "gen:words:11:600:760"
+   ],
+   "description": "An example of a print listing with sizes and frames. Edit or remove it in the Host studio.",
    "options": [
     {
      "name": "Size",
      "values": [
       "A4",
-      "A3 (+15)",
-      "A2 (+35)"
+      "A3 (+20)",
+      "A2 (+45)"
      ]
     },
     {
      "name": "Frame",
      "values": [
       "No frame",
-      "White frame (+30)",
-      "Black frame (+30)"
+      "Black frame (+35)",
+      "White frame (+35)"
      ]
     }
    ],
-   "details": "Paper: 308gsm cotton rag\nSigned and numbered"
-  },
-  {
-   "id": "p3",
-   "title": "Hills After Rain print",
-   "type": "Print",
-   "price": 25,
-   "stock": "",
-   "artworkId": "a3",
-   "short": "Giclée print on cotton rag paper",
-   "images": [
-    "gen:landscape:2:600:480"
-   ],
-   "description": "A sunny print of Hills After Rain.",
-   "options": [
-    {
-     "name": "Size",
-     "values": [
-      "A4",
-      "A3 (+15)"
-     ]
-    }
-   ],
-   "details": "Paper: 308gsm cotton rag\nSigned"
-  },
-  {
-   "id": "p4",
-   "title": "Colour Pop card pack",
-   "type": "Card",
-   "price": 12,
-   "stock": 20,
-   "artworkId": "",
-   "short": "6 blank greeting cards with envelopes",
-   "images": [
-    "gen:mosaic:21:600:600",
-    "gen:blooms:22:600:760"
-   ],
-   "description": "Six cards, six different paintings. Blank inside for your own message.",
-   "options": [],
-   "details": "Size: A6\nEnvelopes: Recycled kraft"
-  },
-  {
-   "id": "p5",
-   "title": "Hello, Sunshine mini print",
-   "type": "Print",
-   "price": 15,
-   "stock": 8,
-   "artworkId": "a5",
-   "short": "Small happy print, A5",
-   "images": [
-    "gen:faces:4:600:760"
-   ],
-   "description": "A little burst of joy for a shelf or desk.",
-   "options": [],
-   "details": "Size: A5\nSigned"
-  },
-  {
-   "id": "p6",
-   "title": "Patchwork Sun (original)",
-   "type": "Original",
-   "price": 380,
-   "stock": 0,
-   "artworkId": "a4",
-   "short": "Acrylic on canvas · 60 × 60 cm",
-   "images": [
-    "gen:mosaic:7:600:600"
-   ],
-   "description": "This original has found a home. Prints may follow.",
-   "options": [],
-   "details": "Medium: Acrylic on canvas"
+   "details": "Archival giclée print\nSigned"
   }
  ]
 }

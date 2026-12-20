@@ -121,7 +121,7 @@
     const optText = (p.options || []).map(o => o.name + ": " + o.values.join(", ")).join("\n");
     const d = dialog(`<h2>${isNew ? "Add product" : "Edit product"}</h2><form class="f" id="pf"><div id="ph"></div>
       <label>Name<input name="title" required value="${esc(p.title || "")}"></label>
-      <div class="two"><label>Type<input name="type" list="types" value="${esc(p.type || "")}" placeholder="Print"></label><label>Price (${esc(C.site.currency || "GBP")})<input name="price" type="number" min="0" step="0.01" required value="${esc(p.price ?? "")}"></label></div>
+      <div class="two"><label>Type<input name="type" list="types" value="${esc(p.type || "")}" placeholder="Print"></label><label>Price (${esc(C.site.currency || "GBP")})<input name="price" type="number" min="0" step="0.01" value="${esc(p.price ?? "")}"></label></div>
       <datalist id="types"><option value="Original"><option value="Print"><option value="Card"><option value="Gift"><option value="Workshop"></datalist>
       <label>One-line summary<input name="short" value="${esc(p.short || "")}" placeholder="Giclée print on cotton rag"></label>
       <label>Description<textarea name="description" rows="4">${esc(p.description || "")}</textarea></label>
@@ -130,6 +130,8 @@
         <label>Linked artwork<select name="artworkId"><option value="">None</option>${C.artworks.map(a => `<option value="${a.id}" ${a.id === p.artworkId ? "selected" : ""}>${esc(a.title)}</option>`).join("")}</select></label></div>
       <label>Details <span class="muted small">one per line, “Label: value”</span><textarea name="details" rows="3">${esc(p.details || "")}</textarea></label>
       <label>Payment link (optional) <span class="muted small">a Stripe, PayPal or Etsy link for this item</span><input name="buyLink" type="url" value="${esc(p.buyLink || "")}" placeholder="https://buy.stripe.com/…"></label>
+      <label class="checkRow"><input type="checkbox" name="enquire" ${p.enquire ? "checked" : ""}> Buyers message me to order (no basket)</label>
+      <label class="checkRow"><input type="checkbox" name="comingSoon" ${p.comingSoon ? "checked" : ""}> Coming soon (waiting list)</label>
       <label class="checkRow"><input type="checkbox" name="hidden" ${p.hidden ? "checked" : ""}> Hide from visitors</label>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn teal">Save</button><button type="button" class="btn ghost" id="cx">Cancel</button>${isNew ? "" : `<button type="button" class="btn danger" id="del" style="margin-left:auto">Delete</button>`}</div></form>`);
     $("#ph", d).appendChild(photoField(images));
@@ -140,7 +142,7 @@
       if (!images.length) return App.toast("Add at least one photo");
       const options = v(d, "options").split("\n").map(l => l.trim()).filter(l => l.includes(":")).map(l => { const i = l.indexOf(":"); return { name: l.slice(0, i).trim(), values: l.slice(i + 1).split(",").map(s => s.trim()).filter(Boolean) }; }).filter(o => o.name && o.values.length);
       const st = v(d, "stock");
-      Object.assign(p, { title: v(d, "title"), type: v(d, "type"), price: +v(d, "price") || 0, short: v(d, "short"), description: v(d, "description"), options, stock: st === "" ? "" : +st, artworkId: v(d, "artworkId"), details: v(d, "details"), buyLink: v(d, "buyLink"), hidden: ck(d, "hidden"), images });
+      Object.assign(p, { title: v(d, "title"), type: v(d, "type"), price: +v(d, "price") || 0, short: v(d, "short"), description: v(d, "description"), options, stock: st === "" ? "" : +st, artworkId: v(d, "artworkId"), details: v(d, "details"), buyLink: v(d, "buyLink"), enquire: ck(d, "enquire"), comingSoon: ck(d, "comingSoon"), hidden: ck(d, "hidden"), images });
       if (isNew) C.products.unshift(p);
       Store.save(); d.remove(); redo(); App.toast("Saved ✨");
     };
@@ -149,11 +151,15 @@
   function siteTab(hb, C, redo) {
     const s = C.site, portrait = s.portrait ? [s.portrait] : [];
     const F = (n, l, ph = "", t = "text") => `<label>${l}<input name="${n}" type="${t}" value="${esc(s[n] ?? "")}" placeholder="${esc(ph)}"></label>`;
+    const L = (n, l) => `<label>${l}<textarea name="${n}" rows="3" data-list>${esc((s[n] || []).map(x => x.title + ": " + x.text).join("\n"))}</textarea></label>`;
     const T = (n, l, r = 4) => `<label>${l}<textarea name="${n}" rows="${r}">${esc(s[n] || "")}</textarea></label>`;
     hb.innerHTML = `<form class="f panel" id="sf">
       <div id="pp"></div>
       <div class="two">${F("name", "Site name")}${F("artist", "Your name")}</div>
-      ${F("headline", "Home page headline")}${F("kicker", "Little label above the headline")}
+      <div class="two">${F("headlineHand", "Handwritten line above the headline")}${F("headline", "Home page headline")}</div>
+      <div class="two">${F("kicker", "Little label above the headline")}${F("easelTag", "Sticker on the home painting")}</div>
+      ${T("quote", "Quote on the home page", 2)}${T("eventsIntro", "Live events intro", 3)}${T("eventsNote", "Note beside the event form", 2)}
+      ${L("steps", "How it works (one step per line, “Title: text”)")}${L("promises", "Promises row (one per line, “Title: text”)")}
       ${T("tagline", "Home page intro", 2)}${T("bio", "About me", 6)}${T("commissions", "Commissions", 3)}
       <p class="muted small">Orders are sent to your email. Without one, buyers are asked to message you on Instagram instead.</p>
       <div class="two">${F("email", "Email for orders", "you@example.com", "email")}${F("instagram", "Instagram handle", "deborahabramart")}</div>
@@ -165,7 +171,7 @@
     $("label", $("#pp", hb)).firstChild.textContent = "Portrait photo ";
     $("#sf").onsubmit = (e) => {
       e.preventDefault();
-      for (const el of $$("input[name],textarea[name],select[name]", $("#sf"))) s[el.name] = el.type === "number" ? (el.value === "" ? "" : +el.value) : el.value.trim();
+      for (const el of $$("input[name],textarea[name],select[name]", $("#sf"))) s[el.name] = el.hasAttribute("data-list") ? el.value.split("\n").filter(l => l.includes(":")).map(l => ({ title: l.slice(0, l.indexOf(":")).trim(), text: l.slice(l.indexOf(":") + 1).trim() })) : el.type === "number" ? (el.value === "" ? "" : +el.value) : el.value.trim();
       s.portrait = portrait[portrait.length - 1] || ""; Store.save(); App.toast("Saved ✨"); redo();
     };
   }
