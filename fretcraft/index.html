@@ -7,6 +7,8 @@
 <meta name="description" content="Pick a song and get fingerstyle guitar tabs at three levels, with a 3D fretboard that shows every finger in time.">
 <meta name="theme-color" content="#14161c">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
 <script src="/nav.js" data-mode="push" defer></script>
 </head>
@@ -22,7 +24,7 @@
     <p>Fretcraft analyses the melody and harmony, writes fingerstyle tab at three levels and shows every finger on a 3D fretboard in time with the music.</p>
     <div class="search">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>
-      <input id="q" type="search" placeholder="Search songs, artists or styles" autocomplete="off" aria-label="Search songs">
+      <input id="q" type="search" placeholder="Search songs, or paste a Spotify song link" autocomplete="off" aria-label="Search songs">
     </div>
     <div class="chips" id="chips"></div>
   </section>
@@ -87,6 +89,28 @@
       <button class="btn small" id="dl">Download .txt</button>
     </div>
     <div id="tab" class="tab"></div>
+  </section>
+</main>
+
+<main id="spotify" class="view" hidden>
+  <div class="songhead">
+    <a class="back" href="#/" aria-label="Back to search">←</a>
+    <div class="titles"><h1 id="sp-title">Spotify song</h1><div id="sp-sub" class="muted">Shared from Spotify</div></div>
+  </div>
+  <section class="card spot">
+    <iframe id="sp-embed" title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+    <div id="sp-match"></div>
+    <h2>Listen along and analyse</h2>
+    <ol class="howto">
+      <li>Tap <b>Start listening</b> and allow the microphone.</li>
+      <li>Press play on the Spotify player above (or on another device), out loud through a speaker, not headphones.</li>
+      <li>After 20 to 45 seconds of the part you want to learn, tap <b>Stop &amp; analyse</b>.</li>
+    </ol>
+    <p class="fine muted">Spotify doesn't let apps read a song's audio, so Fretcraft listens through your microphone. Melodies with a clear lead (vocal or instrument) come out best; busy mixes give rougher results. You can also hum or play the tune yourself.</p>
+    <div class="spot-actions">
+      <label class="fine muted">Save as <input id="sp-name" type="text" maxlength="80"></label>
+      <button class="btn primary" id="sp-listen">● Start listening</button>
+    </div>
   </section>
 </main>
 

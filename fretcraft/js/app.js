@@ -71,7 +71,7 @@ function renderResults() {
   $('#results').innerHTML = html;
   $('#mine').innerHTML = recHits.length ? '<h2>Your analysed recordings</h2>' + recHits.map((s, i) => songCard(s, null, i + 2)).join('') : '';
 }
-$('#q').addEventListener('input', renderResults);
+$('#q').addEventListener('input', () => { if (handleSpotifyText($('#q').value)) { $('#q').value = ''; return; } renderResults(); });
 for (const id of ['#results', '#mine']) {
   $(id).addEventListener('click', (e) => {
     const c = e.target.closest('.songcard');
@@ -326,7 +326,7 @@ $('#m-close').addEventListener('click', () => {
   modal.close();
 });
 
-async function analyseBlob(blob, name) {
+async function analyseBlob(blob, name, meta = {}) {
   cancelled = false;
   modal.open('Analysing your recording', ['Decoding audio', 'Listening for notes (Basic Pitch)', 'Finding tempo, key, melody and chords', 'Arranging for three levels']);
   try {
@@ -341,7 +341,7 @@ async function analyseBlob(blob, name) {
     modal.step(1, 'done', `<b>${notes.length}</b> notes heard`);
     if (cancelled) return;
     modal.step(2);
-    const song = notesToSong(notes, name);
+    const song = Object.assign(notesToSong(notes, name), meta);
     const keyName = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'][song.tonic] + ' ' + song.mode;
     modal.step(2, 'done', `<b>${song.bpm} bpm</b>, <b>${keyName}</b>, ${song.melody.length} melody notes, ${song.chords.length} chords`);
     modal.step(3);
@@ -368,7 +368,7 @@ $('#file').addEventListener('change', (e) => {
   if (f) analyseBlob(f, f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 60) || 'My recording');
 });
 
-$('#rec').addEventListener('click', async () => {
+async function startRecording(name, extra = {}) {
   if (!navigator.mediaDevices || !window.MediaRecorder) { toast('Recording is not supported in this browser. Upload a file instead.'); return; }
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); } catch { toast('Microphone permission was denied.'); return; }
@@ -377,7 +377,7 @@ $('#rec').addEventListener('click', async () => {
   recorder = new MediaRecorder(stream);
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const started = Date.now();
-  modal.open('Recording', ['Play, sing or hum the tune. Tap “Stop & analyse” when done.']);
+  modal.open(extra.title || 'Recording', [extra.hint || 'Play, sing or hum the tune. Tap “Stop & analyse” when done.']);
   modal.step(0);
   $('#m-stop').hidden = false;
   const timer = setInterval(() => {
@@ -392,27 +392,93 @@ $('#rec').addEventListener('click', async () => {
     if (cancelled) return;
     const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
     const d = new Date();
-    analyseBlob(blob, `Recording ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`);
+    analyseBlob(blob, name || `Recording ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`, extra.meta);
   };
   $('#m-stop').onclick = () => recorder.state === 'recording' && recorder.stop();
   recorder.start(250);
+}
+$('#rec').addEventListener('click', () => startRecording());
+
+// ---------------- Spotify links ----------------
+export function spotifyTrackId(str) {
+  if (!str) return null;
+  const m = /open\.spotify\.com\/(?:intl-[a-z-]+\/)?track\/([A-Za-z0-9]{22})/.exec(str) || /spotify:track:([A-Za-z0-9]{22})/.exec(str);
+  return m ? m[1] : null;
+}
+const norm = (t) => t.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/ - .*$/, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const spotifyNames = store.get('spotifyNames', {});
+async function openSpotify(id, hint) {
+  player.stop();
+  current = null;
+  for (const v of ['#home', '#song']) $(v).hidden = true;
+  $('#spotify').hidden = false;
+  window.scrollTo(0, 0);
+  $('#sp-embed').src = `https://open.spotify.com/embed/track/${id}?utm_source=generator&theme=0`;
+  let name = spotifyNames[id] || (hint || '').replace(/https?:\/\/\S+/g, '').trim();
+  const paint = () => {
+    $('#sp-title').textContent = name || 'Spotify song';
+    document.title = (name || 'Spotify song') + ' · Fretcraft';
+    $('#sp-name').value = name || 'Spotify song';
+    const n = norm(name || '');
+    const lib = n && library.find(({ song }) => { const t = norm(song.title); return t === n || (t.length > 5 && n.includes(t)) || (n.length > 5 && t.includes(n)); });
+    const prev = recordings.find((r) => r.spotifyId === id);
+    $('#sp-match').innerHTML = (lib ? `<div class="match"><span>“${esc(lib.song.title)}” is in the Fretcraft library, already arranged.</span><a class="btn primary small" href="#/song/${lib.song.id}">Open it</a></div>` : '')
+      + (prev ? `<div class="match"><span>You analysed this song before.</span><a class="btn small" href="#/song/${prev.id}">Open your analysis</a></div>` : '');
+  };
+  paint();
+  if (!spotifyNames[id]) {
+    try {
+      const r = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent('https://open.spotify.com/track/' + id)}`);
+      if (r.ok) {
+        const j = await r.json();
+        if (j.title) { name = j.title; spotifyNames[id] = name; store.set('spotifyNames', spotifyNames); paint(); }
+      }
+    } catch { /* oEmbed blocked: user can type the name */ }
+  }
+  $('#sp-listen').onclick = () => startRecording($('#sp-name').value.trim() || name || 'Spotify song', {
+    title: 'Listening', hint: 'Press play on Spotify, out loud. Tap “Stop & analyse” after the part you want to learn.', meta: { spotifyId: id },
+  });
+}
+function handleSpotifyText(str) {
+  const id = spotifyTrackId(str);
+  if (id) { location.hash = '#/spotify/' + id; return true; }
+  if (/spotify\.link\/|spotify\.app\.link\//.test(str || '')) { toast('Open that link in Spotify, then use Share › Copy song link and paste it here.'); return true; }
+  return false;
+}
+$('#q').addEventListener('paste', (e) => {
+  const t = (e.clipboardData || window.clipboardData).getData('text');
+  if (handleSpotifyText(t)) { e.preventDefault(); $('#q').value = ''; }
 });
 
 // ---------------- routing ----------------
 function route() {
   const m = /^#\/song\/(.+)$/.exec(location.hash);
-  if (m) openSong(decodeURIComponent(m[1]));
+  const sp = /^#\/spotify\/([A-Za-z0-9]{22})$/.exec(location.hash);
+  if (sp) { $('#spotify').hidden = true; openSpotify(sp[1], shareHint); }
+  else if (m) { $('#spotify').hidden = true; openSong(decodeURIComponent(m[1])); }
   else {
     player.stop();
     updatePlayBtn();
     current = null;
     document.title = 'Fretcraft · fingerstyle tabs + 3D tutor';
     $('#song').hidden = true;
+    $('#spotify').hidden = true;
     $('#home').hidden = false;
     renderResults();
   }
 }
 window.addEventListener('hashchange', route);
 renderChips();
+// Arrived through the share sheet (Android / installed web app)?
+let shareHint = '';
+{
+  const qp = new URLSearchParams(location.search);
+  const shared = [qp.get('url'), qp.get('text'), qp.get('title')].filter(Boolean).join(' ');
+  if (shared) {
+    shareHint = [qp.get('title'), qp.get('text')].filter(Boolean).join(' ');
+    history.replaceState(null, '', location.pathname + location.hash);
+    if (!handleSpotifyText(shared)) toast("That share wasn't a Spotify song link.");
+  }
+}
 route();
 window.fretcraft = { player, get current() { return current; }, get fb() { return fb; } };
