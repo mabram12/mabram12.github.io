@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Keycraft · piano lessons + 3D keyboard</title>
+<meta name="description" content="Pick a song and get a two-hand piano arrangement at three levels, with sheet music and a 3D keyboard that shows every finger in time.">
+<meta name="theme-color" content="#14161c">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script src="/nav.js" data-mode="push" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/"><img src="icon.svg" alt="" width="28" height="28"><span>Keycraft</span></a>
+  <span class="tag">piano lessons · 3D keyboard</span>
+</header>
+
+<main id="home" class="view">
+  <section class="hero">
+    <h1>Find a song. Learn it on piano, both hands.</h1>
+    <p>Keycraft analyses the melody and harmony, arranges it for piano at three levels, writes the sheet music with fingering and shows both hands on a 3D keyboard in time with the music.</p>
+    <div class="search">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>
+      <input id="q" type="search" placeholder="Search songs, or paste a Spotify or YouTube link" autocomplete="off" aria-label="Search songs">
+    </div>
+    <div class="chips" id="chips"></div>
+  </section>
+  <section id="results" class="songlist" aria-live="polite"></section>
+  <section class="analyse card">
+    <div>
+      <h2>Not in the library? Analyse a recording</h2>
+      <p>Upload an audio clip (up to 60 s) or record yourself playing, singing or humming the tune. Keycraft listens for the notes in your browser (nothing is uploaded), works out tempo, key and chords, then arranges it like any other song.</p>
+      <p class="fine">Works best on a clear melody: solo instrument, voice, or a simple mix.</p>
+    </div>
+    <div class="analyse-actions">
+      <label class="btn primary"><input id="file" type="file" accept="audio/*,video/*" hidden>Upload audio</label>
+      <button class="btn" id="rec">● Record</button>
+    </div>
+  </section>
+  <section id="mine" class="songlist"></section>
+  <footer class="foot">Library songs are public domain. Audio analysis uses Spotify's open-source Basic Pitch model; music symbols use the Bravura font. Progress is saved in this browser.</footer>
+</main>
+
+<main id="song" class="view" hidden>
+  <div class="songhead">
+    <a class="back" href="#/" aria-label="Back to search">←</a>
+    <div class="titles"><h1 id="s-title"></h1><div id="s-artist" class="muted"></div></div>
+    <button id="fav" class="icon" aria-label="Favourite">☆</button>
+  </div>
+
+  <section id="analysis" class="card analysis"></section>
+
+  <div class="levels" role="tablist" id="levels"></div>
+  <div id="stats" class="stats"></div>
+
+  <section class="stage-wrap">
+    <div id="stage" class="stage"></div>
+    <div class="legend">
+      <span><i style="background:#ff6b6b"></i>1 thumb</span><span><i style="background:#4da3ff"></i>2 index</span><span><i style="background:#3fd19a"></i>3 middle</span><span><i style="background:#ffb347"></i>4 ring</span><span><i style="background:#b39dff"></i>5 little</span>
+      <span class="sep"></span><span class="pk"><b class="hr">R</b> right hand · <b class="hl">L</b> left hand (darker notes)</span>
+    </div>
+    <div class="views" id="views">
+      <button data-v="player" class="on">Player view</button><button data-v="top">From above</button><button data-v="close">Close-up</button>
+    </div>
+  </section>
+
+  <section class="transport card">
+    <button id="play" class="btn primary round" aria-label="Play">▶</button>
+    <button id="restart" class="btn round" aria-label="Back to start">⏮</button>
+    <div class="pos"><span id="pos">Bar 1</span><input id="scrub" type="range" min="0" max="100" step="0.01" value="0" aria-label="Position"></div>
+    <label class="speed">Speed <input id="speed" type="range" min="0.3" max="1.2" step="0.05" value="0.8"> <b id="speedv">80%</b></label>
+    <div class="toggles">
+      <span class="seg" id="hands" role="group" aria-label="Hands"><button data-h="both" class="on">Both hands</button><button data-h="right">Right</button><button data-h="left">Left</button></span>
+      <button id="t-loop" class="tog">Loop</button>
+      <button id="t-metro" class="tog">Click</button>
+      <button id="t-sound" class="tog on">Sound</button>
+      <button id="t-fingers" class="tog on">Fingers</button>
+      <button id="t-roll" class="tog on" title="Falling notes on the 3D keyboard">Falling notes</button>
+      <button id="t-orig" class="tog" title="Keep the song's original key so you can play along with the recording">Original key</button>
+      <button id="midi" class="tog" title="Connect a USB or Bluetooth MIDI keyboard">🎹 MIDI keyboard</button>
+      <button id="t-wait" class="tog" hidden title="Stop at every note until you play it on your MIDI keyboard">Wait for me</button>
+    </div>
+  </section>
+
+  <section class="card scorecard">
+    <div class="tabtools">
+      <h2>Sheet music</h2>
+      <span class="muted" id="tabhint">Tap any bar to jump there. Coloured numbers are fingers.</span>
+      <span class="grow"></span>
+      <button class="btn small" id="print">Print</button>
+      <button class="btn small" id="copy">Copy as text</button>
+      <button class="btn small" id="dl">Download .txt</button>
+    </div>
+    <div id="score" class="score"></div>
+  </section>
+</main>
+
+<main id="spotify" class="view" hidden>
+  <div class="songhead">
+    <a class="back" href="#/" aria-label="Back to search">←</a>
+    <div class="titles"><h1 id="sp-title">Spotify song</h1><div id="sp-sub" class="muted">Shared from Spotify</div></div>
+  </div>
+  <section class="card spot">
+    <div id="sp-embed-host" class="embed-host"><iframe id="sp-embed" title="Spotify player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>
+    <div id="sp-match"></div>
+    <div id="sp-section" class="section">
+      <div class="sec-head"><h2>Pick the part to analyse</h2><span id="sec-times" class="sec-times"></span></div>
+      <div id="sec-track" class="sec-track" aria-label="Song timeline">
+        <div id="sec-sel" class="sec-sel" title="Drag to move the section"><i class="h l" data-h="l"></i><span id="sec-len"></span><i class="h r" data-h="r"></i></div>
+        <div id="sec-pos" class="sec-pos"></div>
+      </div>
+      <div class="sec-scale"><span>0:00</span><span id="sec-mid"></span><span id="sec-dur">--:--</span></div>
+      <div class="sec-controls">
+        <div class="grp"><span class="fine muted">Start</span><button class="btn small" data-nudge="-5">−5 s</button><button class="btn small" data-nudge="-1">−1</button><button class="btn small" data-nudge="1">+1</button><button class="btn small" data-nudge="5">+5 s</button><button class="btn small" id="sec-here" title="Start the section where the song is playing now">Start here</button></div>
+        <div class="grp"><span class="fine muted">Length</span><span id="sec-lens"></span></div>
+      </div>
+      <div class="sec-controls">
+        <button class="btn" id="sec-preview">▶ Preview section</button>
+        <button class="tog" id="sec-loop">Loop preview</button>
+        <span class="grow"></span>
+        <label class="fine muted">Save as <input id="sp-name" type="text" maxlength="80"></label>
+      </div>
+      <p id="sec-note" class="fine muted"></p>
+      <div id="via" class="via" hidden><span class="fine muted">Listen with</span><button class="tog" data-via="tab">This tab’s sound (no mic)</button><button class="tog" data-via="mic">Microphone</button></div>
+      <p id="via-hint" class="fine muted"></p>
+      <button class="btn primary wide" id="sp-listen">● Listen &amp; analyse this section</button>
+      <p class="fine muted">Keycraft plays exactly this section, records it and analyses it. Spotify and YouTube don't let apps read a song's audio file, so it listens while the section plays. Clear lead melodies come out best.</p>
+    </div>
+  </section>
+</main>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-card">
+    <h2 id="m-title">Analysing</h2>
+    <ol id="m-steps" class="steps"></ol>
+    <div class="bar"><i id="m-bar"></i></div>
+    <p id="m-msg" class="muted"></p>
+    <div class="modal-actions"><button class="btn" id="m-close">Cancel</button><button class="btn primary" id="m-stop" hidden>Stop &amp; analyse</button></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
