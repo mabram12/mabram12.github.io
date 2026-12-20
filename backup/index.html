@@ -23,7 +23,7 @@ button.go{background:#8fc3ff;color:#06203d}button:disabled{opacity:.4}input[type
 "use strict";
 const NAMES = { ef: "🔥 Emberfall", skylink: "✈️ SkyLink Arcade", splice: "🧬 Splice", rampart: "🏰 Rampart", pullstar: "🌌 Pullstar", tapwave: "🎵 Tapwave", gavel: "🔨 Gavel",
   torchlit: "🔦 Torchlit", prism: "💎 Prism Path", orbithop: "🪐 Orbit Hop", tripkit: "🧳 Tripkit", fusefall: "🔢 Fusefall", rungs: "🪜 Rungs", subtrack: "💳 SubTrack", deepwork: "⏱️ Deep Work", streakly: "🔥 Streakly", freshkeep: "🥦 FreshKeep", splitsnap: "🧾 SplitSnap",
-  unsealed: "💌 Unsealed", sidequest: "🗺️ SideQuest", parkwise: "🅿️ Parkwise", giftnest: "🎁 GiftNest" };
+  unsealed: "💌 Unsealed", sidequest: "🗺️ SideQuest", parkwise: "🅿️ Parkwise", giftnest: "🎁 GiftNest", fretcraft: "🎸 Fretcraft" };
 const $ = (id) => document.getElementById(id);
 const appOf = (k) => k.includes(".") ? k.slice(0, k.indexOf(".")) : "other";
 const label = (a) => NAMES[a] || (a === "other" ? "Other" : a);

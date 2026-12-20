@@ -1,0 +1,418 @@
+import { SONGS } from './songs.js';
+import { parseSong, midiName } from './music.js';
+import { arrange, asciiTab, LEVELS } from './arrange.js';
+import { renderTab } from './tabview.js';
+import { Player } from './synth.js';
+import { detectKey, decodeToMono, transcribe, notesToSong, packSong, unpackSong, MAX_SECONDS } from './analyze.js';
+
+const $ = (s) => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('fretcraft.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('fretcraft.' + k, JSON.stringify(v)); } catch { /* storage full or blocked */ } },
+};
+const prefs = Object.assign({ level: 0, speed: 0.8, fingers: true, view: 'player', metronome: false, loop: false, sound: true }, store.get('prefs', {}));
+const savePrefs = () => store.set('prefs', prefs);
+let favs = new Set(store.get('favs', []));
+let recordings = store.get('recordings', []).map(unpackSong);
+const analysedOnce = new Set(store.get('analysed', []));
+
+const library = SONGS.map((e) => ({ entry: e, song: parseSong(e) }));
+const findSong = (id) => (library.find((x) => x.song.id === id) || {}).song || recordings.find((r) => r.id === id);
+const ART = ['#f0a64a', '#4da3ff', '#3fd19a', '#ff6fa8', '#b39dff', '#ffcf8a'];
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toast.h);
+  toast.h = setTimeout(() => (t.hidden = true), 2600);
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---------------- home ----------------
+let chip = 'All';
+const CHIPS = ['All', 'Favourites', 'Easy', 'Folk', 'Classical', 'Christmas', 'Hymn', 'Kids'];
+function renderChips() {
+  $('#chips').innerHTML = CHIPS.map((c) => `<button class="chip${c === chip ? ' on' : ''}" data-c="${c}">${c}</button>`).join('');
+}
+$('#chips').addEventListener('click', (e) => {
+  const b = e.target.closest('.chip');
+  if (!b) return;
+  chip = b.dataset.c;
+  renderChips();
+  renderResults();
+});
+
+function songCard(s, entry, i) {
+  const ts = s.beatsPerBar + '/4';
+  const sub = entry ? `${esc(entry.artist)} · ${entry.year}` : 'Your recording';
+  const letter = s.title.replace(/^[^A-Za-z]*/, '')[0] || '♪';
+  return `<button class="songcard" data-id="${s.id}"><span class="art" style="background:${ART[i % ART.length]}">${esc(letter)}</span>
+    <span><b>${esc(s.title)}${favs.has(s.id) ? ' ★' : ''}</b><small>${sub}</small></span>
+    <span class="meta">${ts} · ${s.bpm} bpm</span></button>`;
+}
+
+function renderResults() {
+  const q = $('#q').value.trim().toLowerCase();
+  const words = q.split(/\s+/).filter(Boolean);
+  let list = library.filter(({ entry }) => {
+    const hay = [entry.title, entry.artist, entry.year, ...entry.tags].join(' ').toLowerCase();
+    if (!words.every((w) => hay.includes(w))) return false;
+    if (chip === 'Favourites') return favs.has(entry.id);
+    if (chip !== 'All') return entry.tags.includes(chip.toLowerCase());
+    return true;
+  });
+  let html = list.map(({ song, entry }, i) => songCard(song, entry, i)).join('');
+  const recHits = recordings.filter((r) => !words.length || words.every((w) => r.title.toLowerCase().includes(w)));
+  if (!list.length) {
+    html = `<div class="empty">${q ? `<b>"${esc(q)}"</b> isn't in the library yet.` : 'Nothing here yet.'} The built-in library only has public-domain songs.
+      ${q ? 'If you have a recording of it, use <b>Analyse a recording</b> below and Fretcraft will arrange it for you.' : ''}</div>`;
+  }
+  $('#results').innerHTML = html;
+  $('#mine').innerHTML = recHits.length ? '<h2>Your analysed recordings</h2>' + recHits.map((s, i) => songCard(s, null, i + 2)).join('') : '';
+}
+$('#q').addEventListener('input', renderResults);
+for (const id of ['#results', '#mine']) {
+  $(id).addEventListener('click', (e) => {
+    const c = e.target.closest('.songcard');
+    if (c) location.hash = '#/song/' + c.dataset.id;
+  });
+}
+
+// ---------------- song view ----------------
+const player = new Player();
+let fb = null;
+let fbPromise = null;
+let current = null; // { song, arrs, level }
+let tab = null;
+
+function ensureFretboard() {
+  if (!fbPromise) {
+    fbPromise = import('./fretboard3d.js').then((m) => {
+      try { fb = m.createFretboard($('#stage')); fb.setView(prefs.view); } catch (err) {
+        $('#stage').innerHTML = '<p class="muted" style="padding:20px">3D view needs WebGL, which this browser has turned off. The tab and audio still work.</p>';
+      }
+      return fb;
+    });
+  }
+  return fbPromise;
+}
+
+function levelButtons() {
+  $('#levels').innerHTML = LEVELS.map((L, i) => `<button role="tab" data-l="${i}" class="${i === current.level ? 'on' : ''}"><span class="dots">${'●'.repeat(i + 1)}${'○'.repeat(2 - i)}</span><b>${L.name}</b><small>${L.blurb}</small></button>`).join('');
+}
+$('#levels').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  setLevel(Number(b.dataset.l));
+});
+
+function renderStats(a) {
+  const st = a.stats;
+  $('#stats').innerHTML = `<span>Key <b>${a.key}</b>${a.transpose ? ` (moved ${a.transpose > 0 ? 'up' : 'down'} ${Math.abs(a.transpose)} semitones)` : ''}</span>
+    <span>Chords <b>${st.chords.join(' · ')}</b></span><span>Up to fret <b>${st.maxFret}</b></span>
+    <span><b>${st.notes}</b> notes · <b>${st.perBar}</b> per bar</span><span>Position shifts <b>${st.shifts}</b></span>`;
+}
+
+function setLevel(i) {
+  if (!current) return;
+  const wasPlaying = player.playing;
+  const pos = player.now();
+  player.stop();
+  current.level = i;
+  prefs.level = i;
+  savePrefs();
+  const a = current.arrs[i];
+  levelButtons();
+  renderStats(a);
+  player.setSong(a.notes, a.bpm, a.length, a.beatsPerBar);
+  player.speed = prefs.speed;
+  player.beat = Math.min(pos, a.length);
+  tab = renderTab($('#tab'), a, { showFingers: prefs.fingers, onSeek: (b) => { player.seek(b); syncScrub(); } });
+  $('#scrub').max = a.length;
+  if (fb) fb.setArrangement(a);
+  else ensureFretboard().then((f) => f && current && f.setArrangement(current.arrs[current.level]));
+  if (wasPlaying) player.play(player.beat);
+  updatePlayBtn();
+}
+
+function analysisSteps(song) {
+  const mel = song.melody;
+  const lo = Math.min(...mel.map((n) => n.midi)), hi = Math.max(...mel.map((n) => n.midi));
+  const key = detectKey(mel.map((n) => ({ midi: n.midi, dur: n.d })));
+  const keyName = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'][key.tonic] + (key.mode === 'minor' ? ' minor' : ' major');
+  const changes = song.chords.filter((c) => c.chord).length;
+  const bars = Math.ceil(song.length / song.beatsPerBar);
+  return [
+    ['Reading the melody', `<b>${mel.length}</b> notes from ${midiName(lo)} to ${midiName(hi)}`],
+    ['Finding the key and metre', `<b>${keyName}</b>, ${song.beatsPerBar}/4 at ${song.bpm} bpm, ${bars} bars`],
+    ['Mapping the harmony', `<b>${changes}</b> chord changes`],
+    ['Choosing guitar-friendly keys per level', ''],
+    ['Arranging bass, melody and fills', ''],
+    ['Working out frets, fingers and picking hand', ''],
+  ];
+}
+
+async function runAnalysis(song, animate) {
+  const box = $('#analysis');
+  const steps = analysisSteps(song);
+  const arrs = [];
+  if (animate) {
+    box.innerHTML = `<h2 style="margin:0 0 4px;font-size:16px">Analysing “${esc(song.title)}”</h2><ol class="steps">${steps.map(([t]) => `<li>${t}</li>`).join('')}</ol>`;
+    const lis = box.querySelectorAll('li');
+    for (let i = 0; i < steps.length; i++) {
+      lis[i].className = 'doing';
+      await new Promise((r) => setTimeout(r, 260));
+      if (i === 3) for (let l = 0; l < 3; l++) arrs[l] = arrange(song, l);
+      if (i === 3) steps[i][1] = arrs.map((a) => `${a.levelName} in <b>${a.key}</b>`).join(', ');
+      if (i === 4) steps[i][1] = arrs.map((a) => `<b>${a.stats.notes}</b>`).join(' / ') + ' notes';
+      if (i === 5) steps[i][1] = 'highest fret ' + arrs.map((a) => `<b>${a.stats.maxFret}</b>`).join(' / ');
+      lis[i].className = 'done';
+      lis[i].innerHTML = steps[i][0] + (steps[i][1] ? ': ' + steps[i][1] : '');
+    }
+    await new Promise((r) => setTimeout(r, 350));
+  } else for (let l = 0; l < 3; l++) arrs[l] = arrange(song, l);
+  const k = detectKey(song.melody.map((n) => ({ midi: n.midi, dur: n.d })));
+  box.innerHTML = `<div class="summary">
+    <span><span class="k">Original key</span><span class="v">${['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'][k.tonic]} ${k.mode}</span></span>
+    <span><span class="k">Metre</span><span class="v">${song.beatsPerBar}/4 · ${song.bpm} bpm</span></span>
+    <span><span class="k">Melody</span><span class="v">${song.melody.length} notes</span></span>
+    <span><span class="k">Arranged in</span><span class="v">${arrs.map((a) => a.key.replace(' major', '').replace(' minor', 'm')).join(' / ')}</span></span>
+    ${song.recorded ? '<span class="muted fine">From your recording, so expect some rough edges.</span>' : ''}
+    <button class="btn small redo" id="redo">Show analysis</button></div>`;
+  $('#redo').onclick = () => runAnalysis(song, true);
+  return arrs;
+}
+
+async function openSong(id) {
+  const song = findSong(id);
+  if (!song) { location.hash = '#/'; return; }
+  player.stop();
+  $('#home').hidden = true;
+  $('#song').hidden = false;
+  window.scrollTo(0, 0);
+  $('#s-title').textContent = song.title;
+  $('#s-artist').textContent = song.artist;
+  document.title = song.title + ' · Fretcraft';
+  $('#fav').textContent = favs.has(id) ? '★' : '☆';
+  current = { song, arrs: null, level: prefs.level };
+  $('#tab').innerHTML = '';
+  ensureFretboard();
+  const first = !analysedOnce.has(id);
+  const arrs = await runAnalysis(song, first);
+  if (!current || current.song !== song) return;
+  analysedOnce.add(id);
+  store.set('analysed', [...analysedOnce]);
+  current.arrs = arrs;
+  setLevel(prefs.level);
+}
+
+$('#fav').addEventListener('click', () => {
+  if (!current) return;
+  const id = current.song.id;
+  if (favs.has(id)) favs.delete(id); else favs.add(id);
+  store.set('favs', [...favs]);
+  $('#fav').textContent = favs.has(id) ? '★' : '☆';
+});
+
+// transport
+function updatePlayBtn() { $('#play').textContent = player.playing ? '❚❚' : '▶'; $('#play').setAttribute('aria-label', player.playing ? 'Pause' : 'Play'); }
+player.onEnd = updatePlayBtn;
+$('#play').addEventListener('click', () => {
+  if (!current || !current.arrs) return;
+  if (player.playing) player.pause(); else player.play();
+  updatePlayBtn();
+});
+$('#restart').addEventListener('click', () => { player.seek(0); syncScrub(); });
+let scrubbing = false;
+$('#scrub').addEventListener('input', (e) => { scrubbing = true; player.seek(Number(e.target.value)); });
+$('#scrub').addEventListener('change', () => (scrubbing = false));
+function syncScrub() { if (!scrubbing) $('#scrub').value = player.now(); }
+function setSpeedLabel() {
+  const bpm = current && current.arrs ? Math.round(current.arrs[current.level].bpm * prefs.speed) : '';
+  $('#speedv').textContent = Math.round(prefs.speed * 100) + '%' + (bpm ? ` · ${bpm}` : '');
+}
+$('#speed').value = prefs.speed;
+$('#speed').addEventListener('input', (e) => { prefs.speed = Number(e.target.value); player.setSpeed(prefs.speed); setSpeedLabel(); savePrefs(); });
+function bindToggle(id, key, apply) {
+  const b = $(id);
+  const paint = () => b.classList.toggle('on', !!prefs[key]);
+  paint();
+  apply(prefs[key]);
+  b.addEventListener('click', () => { prefs[key] = !prefs[key]; paint(); apply(prefs[key]); savePrefs(); });
+}
+bindToggle('#t-loop', 'loop', (v) => (player.loop = v));
+bindToggle('#t-metro', 'metronome', (v) => { player.metronome = v; if (player.playing) player.seek(player.now()); });
+bindToggle('#t-sound', 'sound', (v) => { player.muted = !v; });
+bindToggle('#t-fingers', 'fingers', () => { if (current && current.arrs) setLevel(current.level); });
+$('#views').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  prefs.view = b.dataset.v;
+  savePrefs();
+  [...$('#views').children].forEach((x) => x.classList.toggle('on', x === b));
+  if (fb) fb.setView(prefs.view);
+});
+[...$('#views').children].forEach((x) => x.classList.toggle('on', x.dataset.v === prefs.view));
+
+$('#copy').addEventListener('click', async () => {
+  if (!current || !current.arrs) return;
+  const txt = asciiTab(current.song, current.arrs[current.level]);
+  try { await navigator.clipboard.writeText(txt); toast('Tab copied'); } catch { toast('Copy blocked by the browser. Use Download instead.'); }
+});
+$('#dl').addEventListener('click', () => {
+  if (!current || !current.arrs) return;
+  const a = current.arrs[current.level];
+  const blob = new Blob([asciiTab(current.song, a)], { type: 'text/plain' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `${current.song.title.replace(/[^\w]+/g, '-')}-${a.levelName.toLowerCase()}.txt`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
+
+document.addEventListener('keydown', (e) => {
+  if ($('#song').hidden || e.target.matches('input[type=search], input[type=text]')) return;
+  if (e.code === 'Space') { e.preventDefault(); $('#play').click(); }
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    const B = current.arrs[current.level].beatsPerBar;
+    player.seek(Math.max(0, Math.floor(player.now() / B + 1e-6) * B + (e.key === 'ArrowRight' ? B : -B)));
+    syncScrub();
+  } else if (['1', '2', '3'].includes(e.key)) setLevel(Number(e.key) - 1);
+});
+
+function frame() {
+  if (current && current.arrs && !$('#song').hidden) {
+    const a = current.arrs[current.level];
+    const beat = player.now();
+    if (tab) tab.setTime(beat, player.playing);
+    if (fb) fb.update(beat, player.playing);
+    const bar = Math.floor(beat / a.beatsPerBar + 1e-6) + 1;
+    $('#pos').textContent = `Bar ${Math.min(bar, a.length / a.beatsPerBar)} of ${a.length / a.beatsPerBar} · ${a.levelName} · ${a.key}`;
+    syncScrub();
+    setSpeedLabel();
+    if (!player.playing && $('#play').textContent !== '▶') updatePlayBtn();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------------- recording analysis ----------------
+const modal = {
+  open(title, steps) {
+    $('#m-title').textContent = title;
+    $('#m-steps').innerHTML = steps.map((s) => `<li>${s}</li>`).join('');
+    $('#m-bar').style.width = '0%';
+    $('#m-msg').textContent = '';
+    $('#m-stop').hidden = true;
+    $('#m-close').textContent = 'Cancel';
+    $('#modal').hidden = false;
+  },
+  step(i, cls = 'doing', extra) {
+    const li = $('#m-steps').children[i];
+    if (!li) return;
+    li.className = cls;
+    if (extra) li.innerHTML = li.textContent.split(':')[0] + ': ' + extra;
+  },
+  progress(p) { $('#m-bar').style.width = Math.round(p * 100) + '%'; },
+  msg(m) { $('#m-msg').textContent = m; },
+  close() { $('#modal').hidden = true; },
+};
+let cancelled = false;
+let recorder = null;
+$('#m-close').addEventListener('click', () => {
+  cancelled = true;
+  if (recorder && recorder.state === 'recording') recorder.stop();
+  modal.close();
+});
+
+async function analyseBlob(blob, name) {
+  cancelled = false;
+  modal.open('Analysing your recording', ['Decoding audio', 'Listening for notes (Basic Pitch)', 'Finding tempo, key, melody and chords', 'Arranging for three levels']);
+  try {
+    modal.step(0);
+    const { audio, duration, truncated } = await decodeToMono(blob);
+    modal.step(0, 'done', `<b>${duration.toFixed(1)} s</b>${truncated ? ` (first ${MAX_SECONDS} s)` : ''}`);
+    if (cancelled) return;
+    modal.step(1);
+    modal.msg('The first run downloads a small model (about 1 MB plus 1 MB of code).');
+    const notes = await transcribe(audio, (p) => modal.progress(p));
+    modal.msg('');
+    modal.step(1, 'done', `<b>${notes.length}</b> notes heard`);
+    if (cancelled) return;
+    modal.step(2);
+    const song = notesToSong(notes, name);
+    const keyName = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'][song.tonic] + ' ' + song.mode;
+    modal.step(2, 'done', `<b>${song.bpm} bpm</b>, <b>${keyName}</b>, ${song.melody.length} melody notes, ${song.chords.length} chords`);
+    modal.step(3);
+    for (let l = 0; l < 3; l++) arrange(song, l);
+    modal.step(3, 'done');
+    recordings = [song, ...recordings.filter((r) => r.id !== song.id)].slice(0, 20);
+    store.set('recordings', recordings.map(packSong));
+    analysedOnce.add(song.id);
+    store.set('analysed', [...analysedOnce]);
+    await new Promise((r) => setTimeout(r, 500));
+    modal.close();
+    renderResults();
+    location.hash = '#/song/' + song.id;
+  } catch (err) {
+    console.error(err);
+    modal.msg(err.message || 'Something went wrong while analysing.');
+    $('#m-close').textContent = 'Close';
+  }
+}
+
+$('#file').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (f) analyseBlob(f, f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 60) || 'My recording');
+});
+
+$('#rec').addEventListener('click', async () => {
+  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('Recording is not supported in this browser. Upload a file instead.'); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); } catch { toast('Microphone permission was denied.'); return; }
+  cancelled = false;
+  const chunks = [];
+  recorder = new MediaRecorder(stream);
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  const started = Date.now();
+  modal.open('Recording', ['Play, sing or hum the tune. Tap “Stop & analyse” when done.']);
+  modal.step(0);
+  $('#m-stop').hidden = false;
+  const timer = setInterval(() => {
+    const s = (Date.now() - started) / 1000;
+    modal.progress(s / 45);
+    modal.msg(`${s.toFixed(0)} s of 45 s`);
+    if (s >= 45 && recorder.state === 'recording') recorder.stop();
+  }, 200);
+  recorder.onstop = () => {
+    clearInterval(timer);
+    stream.getTracks().forEach((t) => t.stop());
+    if (cancelled) return;
+    const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+    const d = new Date();
+    analyseBlob(blob, `Recording ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`);
+  };
+  $('#m-stop').onclick = () => recorder.state === 'recording' && recorder.stop();
+  recorder.start(250);
+});
+
+// ---------------- routing ----------------
+function route() {
+  const m = /^#\/song\/(.+)$/.exec(location.hash);
+  if (m) openSong(decodeURIComponent(m[1]));
+  else {
+    player.stop();
+    updatePlayBtn();
+    current = null;
+    document.title = 'Fretcraft · fingerstyle tabs + 3D tutor';
+    $('#song').hidden = true;
+    $('#home').hidden = false;
+    renderResults();
+  }
+}
+window.addEventListener('hashchange', route);
+renderChips();
+route();
+window.fretcraft = { player, get current() { return current; }, get fb() { return fb; } };

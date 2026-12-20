@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fretcraft · fingerstyle tabs + 3D tutor</title>
+<meta name="description" content="Pick a song and get fingerstyle guitar tabs at three levels, with a 3D fretboard that shows every finger in time.">
+<meta name="theme-color" content="#14161c">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="/nav.js" data-mode="push" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/"><img src="icon.svg" alt="" width="28" height="28"><span>Fretcraft</span></a>
+  <span class="tag">fingerstyle tabs · 3D tutor</span>
+</header>
+
+<main id="home" class="view">
+  <section class="hero">
+    <h1>Find a song. Get it arranged for your fingers.</h1>
+    <p>Fretcraft analyses the melody and harmony, writes fingerstyle tab at three levels and shows every finger on a 3D fretboard in time with the music.</p>
+    <div class="search">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>
+      <input id="q" type="search" placeholder="Search songs, artists or styles" autocomplete="off" aria-label="Search songs">
+    </div>
+    <div class="chips" id="chips"></div>
+  </section>
+  <section id="results" class="songlist" aria-live="polite"></section>
+  <section class="analyse card">
+    <div>
+      <h2>Not in the library? Analyse a recording</h2>
+      <p>Upload an audio clip (up to 60 s) or record yourself playing, singing or humming the tune. Fretcraft listens for the notes in your browser (nothing is uploaded), works out tempo, key and chords, then arranges it like any other song.</p>
+      <p class="fine">Works best on a clear melody: solo instrument, voice, or a simple mix.</p>
+    </div>
+    <div class="analyse-actions">
+      <label class="btn primary"><input id="file" type="file" accept="audio/*,video/*" hidden>Upload audio</label>
+      <button class="btn" id="rec">● Record</button>
+    </div>
+  </section>
+  <section id="mine" class="songlist"></section>
+  <footer class="foot">Library songs are public domain. Audio analysis uses Spotify's open-source Basic Pitch model. Progress is saved in this browser.</footer>
+</main>
+
+<main id="song" class="view" hidden>
+  <div class="songhead">
+    <a class="back" href="#/" aria-label="Back to search">←</a>
+    <div class="titles"><h1 id="s-title"></h1><div id="s-artist" class="muted"></div></div>
+    <button id="fav" class="icon" aria-label="Favourite">☆</button>
+  </div>
+
+  <section id="analysis" class="card analysis"></section>
+
+  <div class="levels" role="tablist" id="levels"></div>
+  <div id="stats" class="stats"></div>
+
+  <section class="stage-wrap">
+    <div id="stage" class="stage"></div>
+    <div class="legend">
+      <span><i style="background:#4da3ff"></i>1 index</span><span><i style="background:#3fd19a"></i>2 middle</span><span><i style="background:#ffb347"></i>3 ring</span><span><i style="background:#ff6fa8"></i>4 pinky</span>
+      <span class="sep"></span><span class="pk">p thumb · i index · m middle · a ring (picking hand)</span>
+    </div>
+    <div class="views" id="views">
+      <button data-v="player" class="on">Player view</button><button data-v="facing">Facing you</button><button data-v="close">Close-up</button>
+    </div>
+  </section>
+
+  <section class="transport card">
+    <button id="play" class="btn primary round" aria-label="Play">▶</button>
+    <button id="restart" class="btn round" aria-label="Back to start">⏮</button>
+    <div class="pos"><span id="pos">Bar 1</span><input id="scrub" type="range" min="0" max="100" step="0.01" value="0" aria-label="Position"></div>
+    <label class="speed">Speed <input id="speed" type="range" min="0.4" max="1.2" step="0.05" value="0.8"> <b id="speedv">80%</b></label>
+    <div class="toggles">
+      <button id="t-loop" class="tog">Loop</button>
+      <button id="t-metro" class="tog">Click</button>
+      <button id="t-sound" class="tog on">Sound</button>
+      <button id="t-fingers" class="tog on">Fingers</button>
+    </div>
+  </section>
+
+  <section class="card tabcard">
+    <div class="tabtools">
+      <h2>Tab</h2>
+      <span class="muted" id="tabhint">Tap any note to jump there.</span>
+      <span class="grow"></span>
+      <button class="btn small" id="copy">Copy text tab</button>
+      <button class="btn small" id="dl">Download .txt</button>
+    </div>
+    <div id="tab" class="tab"></div>
+  </section>
+</main>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-card">
+    <h2 id="m-title">Analysing</h2>
+    <ol id="m-steps" class="steps"></ol>
+    <div class="bar"><i id="m-bar"></i></div>
+    <p id="m-msg" class="muted"></p>
+    <div class="modal-actions"><button class="btn" id="m-close">Cancel</button><button class="btn primary" id="m-stop" hidden>Stop &amp; analyse</button></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
