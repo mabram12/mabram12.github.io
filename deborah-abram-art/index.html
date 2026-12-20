@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Deborah Abram Art</title>
+<meta name="description" content="Original paintings, prints and cards by Deborah Abram. Browse the gallery and shop.">
+<meta name="theme-color" content="#ff3d7f">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<script src="/nav.js" data-mode="push" defer></script>
+</head>
+<body>
+<div class="confetti" aria-hidden="true"></div>
+<header class="top">
+  <a class="brand" href="#/"><img src="icon.svg" alt="" width="34" height="34"><span id="brandName">Deborah Abram Art</span></a>
+  <nav class="tabs" id="tabs">
+    <a href="#/" data-tab="home">Home</a>
+    <a href="#/gallery" data-tab="gallery">Gallery</a>
+    <a href="#/shop" data-tab="shop">Shop</a>
+    <a href="#/about" data-tab="about">About</a>
+  </nav>
+  <a class="cartBtn" href="#/cart" aria-label="Basket">🧺<span id="cartCount" hidden>0</span></a>
+</header>
+<main id="view" tabindex="-1"></main>
+<footer class="foot">
+  <div class="rainbow" aria-hidden="true"></div>
+  <p id="footLinks">Deborah Abram Art</p>
+  <p class="small">All artwork © <span id="footCopy">Deborah Abram</span>. <a href="#/host" class="hostLink">Host</a></p>
+</footer>
+<div id="lightbox" class="lightbox" hidden><button class="lbClose" aria-label="Close">✕</button><button class="lbPrev" aria-label="Previous">‹</button><figure><img alt=""><figcaption></figcaption></figure><button class="lbNext" aria-label="Next">›</button></div>
+<div id="toast" class="toast" hidden></div>
+<script src="js/art.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+<script src="js/host.js"></script>
+</body>
+</html>

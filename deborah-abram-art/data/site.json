@@ -1,0 +1,280 @@
+{
+ "site": {
+  "name": "Deborah Abram Art",
+  "artist": "Deborah Abram",
+  "headline": "Colour for every wall",
+  "kicker": "Original art · prints · cards",
+  "tagline": "Bright, joyful paintings made by hand. Browse the gallery, then take a little colour home from the shop.",
+  "bio": "Welcome to my colourful corner! I paint to make people smile, with bold colour, playful shapes and plenty of joy.\n\nHere you'll find my original paintings, prints and cards. Every piece is packed by hand and sent with love.",
+  "commissions": "I take a small number of commissions. Tell me about the space, the colours you love and the feeling you're after, and we'll make something just for you.",
+  "email": "",
+  "instagram": "deborahabramart",
+  "paypal": "",
+  "currency": "GBP",
+  "shippingFee": 4.5,
+  "freeShippingOver": 60,
+  "shipping": "Posted within 3 working days, tracked and well wrapped.",
+  "shopIntro": "Originals, signed prints and cards. Every order is packed by hand.",
+  "portrait": "gen:faces:30:600:600"
+ },
+ "artworks": [
+  {
+   "id": "a1",
+   "title": "Garden Party",
+   "collection": "Florals",
+   "year": "2026",
+   "medium": "Acrylic on canvas",
+   "size": "50 × 60 cm",
+   "featured": true,
+   "sold": false,
+   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "images": [
+    "gen:blooms:3:600:760"
+   ]
+  },
+  {
+   "id": "a2",
+   "title": "Sunday Swirl",
+   "collection": "Abstracts",
+   "year": "2026",
+   "medium": "Acrylic on board",
+   "size": "40 × 40 cm",
+   "featured": true,
+   "sold": false,
+   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "images": [
+    "gen:swirls:5:600:760"
+   ]
+  },
+  {
+   "id": "a3",
+   "title": "Hills After Rain",
+   "collection": "Landscapes",
+   "year": "2026",
+   "medium": "Gouache on paper",
+   "size": "30 × 40 cm",
+   "featured": true,
+   "sold": false,
+   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "images": [
+    "gen:landscape:2:600:480"
+   ]
+  },
+  {
+   "id": "a4",
+   "title": "Patchwork Sun",
+   "collection": "Abstracts",
+   "year": "2026",
+   "medium": "Acrylic on canvas",
+   "size": "60 × 60 cm",
+   "featured": false,
+   "sold": true,
+   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "images": [
+    "gen:mosaic:7:600:600"
+   ]
+  },
+  {
+   "id": "a5",
+   "title": "Hello, Sunshine",
+   "collection": "Characters",
+   "year": "2026",
+   "medium": "Mixed media",
+   "size": "30 × 30 cm",
+   "featured": false,
+   "sold": false,
+   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "images": [
+    "gen:faces:4:600:760"
+   ]
+  },
+  {
+   "id": "a6",
+   "title": "Wildflower Chorus",
+   "collection": "Florals",
+   "year": "2026",
+   "medium": "Acrylic on canvas",
+   "size": "40 × 50 cm",
+   "featured": false,
+   "sold": false,
+   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "images": [
+    "gen:blooms:11:600:760"
+   ]
+  },
+  {
+   "id": "a7",
+   "title": "Orange Valley",
+   "collection": "Landscapes",
+   "year": "2026",
+   "medium": "Gouache on paper",
+   "size": "21 × 30 cm",
+   "featured": false,
+   "sold": false,
+   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "images": [
+    "gen:landscape:9:600:480"
+   ]
+  },
+  {
+   "id": "a8",
+   "title": "Ribbon Dance",
+   "collection": "Abstracts",
+   "year": "2026",
+   "medium": "Acrylic on board",
+   "size": "30 × 40 cm",
+   "featured": false,
+   "sold": false,
+   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "images": [
+    "gen:swirls:13:600:760"
+   ]
+  },
+  {
+   "id": "a9",
+   "title": "Tile Dreams",
+   "collection": "Abstracts",
+   "year": "2026",
+   "medium": "Ink and acrylic",
+   "size": "30 × 30 cm",
+   "featured": false,
+   "sold": false,
+   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "images": [
+    "gen:mosaic:16:600:600"
+   ]
+  },
+  {
+   "id": "a10",
+   "title": "Mister Marigold",
+   "collection": "Characters",
+   "year": "2026",
+   "medium": "Mixed media",
+   "size": "20 × 25 cm",
+   "featured": false,
+   "sold": false,
+   "story": "A sample piece to show how the gallery looks. Replace it with your own artwork in the Host studio.",
+   "images": [
+    "gen:faces:18:600:760"
+   ]
+  }
+ ],
+ "products": [
+  {
+   "id": "p1",
+   "title": "Garden Party (original)",
+   "type": "Original",
+   "price": 320,
+   "stock": 1,
+   "artworkId": "a1",
+   "short": "Acrylic on canvas · 50 × 60 cm",
+   "images": [
+    "gen:blooms:3:600:760"
+   ],
+   "description": "The one-of-a-kind original painting, signed on the back.",
+   "options": [],
+   "details": "Medium: Acrylic on canvas\nSize: 50 × 60 cm\nSigned by the artist\nReady to hang"
+  },
+  {
+   "id": "p2",
+   "title": "Sunday Swirl print",
+   "type": "Print",
+   "price": 25,
+   "stock": "",
+   "artworkId": "a2",
+   "short": "Giclée print on cotton rag paper",
+   "images": [
+    "gen:swirls:5:600:760"
+   ],
+   "description": "A bright, archival giclée print of Sunday Swirl.",
+   "options": [
+    {
+     "name": "Size",
+     "values": [
+      "A4",
+      "A3 (+15)",
+      "A2 (+35)"
+     ]
+    },
+    {
+     "name": "Frame",
+     "values": [
+      "No frame",
+      "White frame (+30)",
+      "Black frame (+30)"
+     ]
+    }
+   ],
+   "details": "Paper: 308gsm cotton rag\nSigned and numbered"
+  },
+  {
+   "id": "p3",
+   "title": "Hills After Rain print",
+   "type": "Print",
+   "price": 25,
+   "stock": "",
+   "artworkId": "a3",
+   "short": "Giclée print on cotton rag paper",
+   "images": [
+    "gen:landscape:2:600:480"
+   ],
+   "description": "A sunny print of Hills After Rain.",
+   "options": [
+    {
+     "name": "Size",
+     "values": [
+      "A4",
+      "A3 (+15)"
+     ]
+    }
+   ],
+   "details": "Paper: 308gsm cotton rag\nSigned"
+  },
+  {
+   "id": "p4",
+   "title": "Colour Pop card pack",
+   "type": "Card",
+   "price": 12,
+   "stock": 20,
+   "artworkId": "",
+   "short": "6 blank greeting cards with envelopes",
+   "images": [
+    "gen:mosaic:21:600:600",
+    "gen:blooms:22:600:760"
+   ],
+   "description": "Six cards, six different paintings. Blank inside for your own message.",
+   "options": [],
+   "details": "Size: A6\nEnvelopes: Recycled kraft"
+  },
+  {
+   "id": "p5",
+   "title": "Hello, Sunshine mini print",
+   "type": "Print",
+   "price": 15,
+   "stock": 8,
+   "artworkId": "a5",
+   "short": "Small happy print, A5",
+   "images": [
+    "gen:faces:4:600:760"
+   ],
+   "description": "A little burst of joy for a shelf or desk.",
+   "options": [],
+   "details": "Size: A5\nSigned"
+  },
+  {
+   "id": "p6",
+   "title": "Patchwork Sun (original)",
+   "type": "Original",
+   "price": 380,
+   "stock": 0,
+   "artworkId": "a4",
+   "short": "Acrylic on canvas · 60 × 60 cm",
+   "images": [
+    "gen:mosaic:7:600:600"
+   ],
+   "description": "This original has found a home. Prints may follow.",
+   "options": [],
+   "details": "Medium: Acrylic on canvas"
+  }
+ ]
+}
