@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Versa · live song translation</title>
+<meta name="description" content="Import a song in any language and follow a live, line-by-line translation as it plays.">
+<meta name="theme-color" content="#120f1c">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script src="/nav.js" data-mode="push" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/"><img src="icon.svg" alt="" width="28" height="28"><span>Versa</span></a>
+  <label class="target">Translate to <select id="target" aria-label="Translate to"></select></label>
+</header>
+
+<main id="home" class="view">
+  <section class="hero">
+    <h1>Sing along in any language.</h1>
+    <p>Bring a song from Spotify, YouTube or your own files. Versa finds the lyrics and shows what every line means, live, as the song plays.</p>
+    <form class="search" id="search-form">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>
+      <input id="q" type="search" placeholder="Song and artist, or paste a Spotify or YouTube link" autocomplete="off" aria-label="Search songs or paste a link">
+      <button class="btn primary small" type="submit">Go</button>
+    </form>
+    <div class="actions">
+      <label class="btn"><input id="file" type="file" accept="audio/*,video/*" hidden>🎵 Import audio file</label>
+      <button class="btn" id="paste-btn">📝 Paste lyrics</button>
+      <button class="btn ghost" data-demo="demo-cielito">Try “Cielito Lindo” 🇲🇽</button>
+      <button class="btn ghost" data-demo="demo-sakura">Try “Sakura Sakura” 🇯🇵</button>
+    </div>
+  </section>
+  <section id="results" class="results" aria-live="polite"></section>
+  <section id="mine" class="songlist"></section>
+  <footer class="foot">Lyrics come from <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a>, an open lyrics database. Translations by Google Translate. Your songs and audio files stay in this browser.</footer>
+</main>
+
+<main id="song" class="view" hidden>
+  <div class="songhead">
+    <a class="back" href="#/" aria-label="Back">←</a>
+    <div class="titles"><h1 id="s-title"></h1><div id="s-sub" class="muted"></div></div>
+    <button class="btn small" id="audio-btn">🔊 Audio</button>
+  </div>
+  <div id="player-host" class="player-host"></div>
+  <div id="note" class="note" hidden></div>
+
+  <section class="bar">
+    <button id="play" class="btn primary round" aria-label="Play">▶</button>
+    <div class="clock"><b id="pos">0:00</b><span class="muted" id="dur"></span></div>
+    <div class="seg" id="mode" role="group" aria-label="Show">
+      <button data-m="both" class="on">Both</button><button data-m="tr">Translation</button><button data-m="orig">Original</button>
+    </div>
+    <button class="tog" id="t-rom" hidden>Romaji</button>
+    <button class="tog" id="t-focus" title="Big text, one line at a time">Focus</button>
+    <div class="offset" title="Move the lyrics earlier or later">
+      <button class="btn small" id="off-minus" aria-label="Show lyrics later" title="Lyrics too early? Show them later">−</button>
+      <span id="off-v">Sync 0.0 s</span>
+      <button class="btn small" id="off-plus" aria-label="Show lyrics earlier" title="Lyrics too late? Show them earlier">+</button>
+    </div>
+    <div class="size"><button class="btn small" id="sz-minus" aria-label="Smaller text">A−</button><button class="btn small" id="sz-plus" aria-label="Bigger text">A+</button></div>
+  </section>
+
+  <section id="tapsync" class="card tapsync" hidden>
+    <div><b>These lyrics have no timings yet.</b> <span class="muted" id="ts-hint">Start the song, then tap “Next line” (or press Enter) the moment each line begins. Versa remembers the timings.</span></div>
+    <div class="ts-actions">
+      <button class="btn primary" id="ts-start">Start tap-sync</button>
+      <button class="btn primary big" id="ts-next" hidden>Next line ▸</button>
+      <button class="btn small" id="ts-undo" hidden>Undo</button>
+      <button class="btn small" id="ts-cancel" hidden>Stop</button>
+    </div>
+  </section>
+
+  <section id="status" class="status" hidden></section>
+  <section id="lines" class="lines" aria-live="off"></section>
+  <div id="focus" class="focus" hidden>
+    <button class="btn small focus-x" id="focus-x">✕ Exit focus</button>
+    <div class="f-prev" id="f-prev"></div>
+    <div class="f-now"><div class="f-orig" id="f-orig"></div><div class="f-rom" id="f-rom"></div><div class="f-tr" id="f-tr"></div></div>
+    <div class="f-next" id="f-next"></div>
+    <div class="f-bar"><button class="btn primary round" id="f-play">▶</button></div>
+  </div>
+  <button id="to-now" class="btn primary small to-now" hidden>↓ Back to now</button>
+  <footer class="foot" id="song-foot"></footer>
+</main>
+
+<dialog id="dlg-paste" class="dlg">
+  <form method="dialog" id="paste-form">
+    <h2>Paste lyrics</h2>
+    <p class="muted">Plain lyrics work (you can tap-sync them while the song plays). Lyrics with <code>[01:23.45]</code> timings sync straight away.</p>
+    <div class="row"><input id="p-title" placeholder="Song title" required><input id="p-artist" placeholder="Artist (optional)"></div>
+    <textarea id="p-text" rows="10" placeholder="Paste the lyrics here" required></textarea>
+    <div class="dlg-actions"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok">Add song</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-audio" class="dlg">
+  <form method="dialog">
+    <h2>Where is the song playing?</h2>
+    <div class="choices">
+      <div class="choice">
+        <b>Spotify or YouTube link</b>
+        <span class="muted">Plays here, and the lyrics follow the player exactly.</span>
+        <div class="row"><input id="a-link" placeholder="https://open.spotify.com/track/… or a YouTube link"><button class="btn primary small" id="a-link-go" type="button">Use link</button></div>
+      </div>
+      <div class="choice">
+        <b>An audio file on this device</b>
+        <span class="muted">MP3, M4A, WAV… kept in this browser.</span>
+        <label class="btn small"><input id="a-file" type="file" accept="audio/*,video/*" hidden>Choose file</label>
+      </div>
+      <div class="choice">
+        <b>Somewhere else</b>
+        <span class="muted">The Spotify app, a speaker, the radio. Press play here when the song starts, then tap any line to line them up.</span>
+        <button class="btn small" id="a-clock" type="button">Use the timer</button>
+      </div>
+    </div>
+    <div class="dlg-actions"><button class="btn" value="cancel">Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-pick" class="dlg">
+  <form method="dialog">
+    <h2>Pick the right lyrics</h2>
+    <div class="row"><input id="k-title" placeholder="Title"><input id="k-artist" placeholder="Artist"><button class="btn small" id="k-search" type="button">Search</button></div>
+    <div id="k-list" class="picklist"></div>
+    <div class="dlg-actions"><button class="btn" value="cancel">Close</button></div>
+  </form>
+</dialog>
+
+<div id="word" class="word" hidden role="dialog" aria-label="Word meaning"></div>
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
