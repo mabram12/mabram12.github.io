@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Patricia Elbaz MSTA · Technical Analyst, Lecturer, Moderator</title>
+<meta name="description" content="Patricia Elbaz MSTA: independent technical analyst, university lecturer and conference moderator with over 25 years in financial markets.">
+<meta name="theme-color" content="#0b111c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+</head>
+<body>
+<div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+
+<header class="top">
+  <a class="mono" href="#top" aria-label="Back to top">PE</a>
+  <nav aria-label="Sections">
+    <a href="#does">What she does</a>
+    <a href="#method">The method</a>
+    <a href="#career">Career</a>
+    <a href="#services">Work with her</a>
+    <a href="#contact" class="pill">Contact</a>
+  </nav>
+</header>
+
+<main id="top">
+
+<!-- HERO -->
+<section class="hero" aria-labelledby="heroTitle">
+  <svg id="heroChart" class="hero-chart" aria-hidden="true"></svg>
+  <div class="hero-inner">
+    <p class="eyebrow">Technical analyst · Lecturer · Conference moderator</p>
+    <h1 id="heroTitle">Patricia Elbaz <span class="post">MSTA</span></h1>
+    <p class="lede">Over twenty-five years reading what the crowd writes into price charts, and teaching others to read it too.</p>
+    <div class="hero-cta">
+      <a class="btn" href="#method">See how she reads a chart</a>
+      <a class="btn ghost" href="#services">What she can do for you</a>
+    </div>
+  </div>
+  <div class="scroll-hint" aria-hidden="true"><span></span>Scroll</div>
+</section>
+
+<!-- STATS -->
+<section class="stats reveal" aria-label="At a glance">
+  <div class="stat"><b data-count="25" data-suffix="+">25+</b><span>years in financial markets</span></div>
+  <div class="stat"><b data-count="1989">1989</b><span>joined Standard &amp; Poor's MMS</span></div>
+  <div class="stat"><b data-count="5">5</b><span>universities and business schools she has lectured at</span></div>
+  <div class="stat"><b>EN · FR</b><span>delivers in English and French</span></div>
+</section>
+
+<!-- WHAT SHE DOES -->
+<section id="does" class="block" aria-labelledby="doesTitle">
+  <p class="eyebrow reveal">What she does</p>
+  <h2 id="doesTitle" class="reveal">Three roles, one discipline</h2>
+  <p class="intro reveal">Technical analysis studies price itself: charts, historical prices and indicators that show what buyers and sellers are actually doing. Patricia practises it, teaches it and puts it in front of audiences.</p>
+  <div class="roles">
+    <article class="role reveal">
+      <svg class="role-ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 36 L16 26 L24 31 L40 12" /><path d="M32 12h8v8" /></svg>
+      <h3>Technical analyst</h3>
+      <p>Independent analysis of foreign exchange, equities and commodities. Each day starts with the overnight moves, updated charts and notes to clients.</p>
+      <ul><li>Former head of the FX Technical Analysis desk at Standard &amp; Poor's MMS</li><li>Consulting for Reuters, FT Knowledge and the New York Institute of Finance</li></ul>
+    </article>
+    <article class="role reveal">
+      <svg class="role-ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 18 L24 9 L42 18 L24 27 Z" /><path d="M13 22v10c0 3 22 3 22 0V22" /></svg>
+      <h3>Lecturer &amp; examiner</h3>
+      <p>Teaches and examines at ESCP and OMNES Education, and has lectured on the Society of Technical Analysts Diploma at King's College London and Queen Mary University of London.</p>
+      <ul><li>Students range from undergraduates to professionals sent by their firms</li><li>Training for major European banks, Bloomberg and the French Institute of Bankers</li></ul>
+    </article>
+    <article class="role reveal">
+      <svg class="role-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="18" y="6" width="12" height="22" rx="6" /><path d="M11 22a13 13 0 0 0 26 0M24 35v7M17 42h14" /></svg>
+      <h3>Moderator &amp; speaker</h3>
+      <p>Brings speakers to Society of Technical Analysts meetings in the City of London, moderates conference sessions and has been a regular guest on IG TV's <em>Charting the Markets</em>.</p>
+      <ul><li>Has spoken to a 200-person FX conference</li><li>Sits on the STA board and contributes to its journal, <em>Market Technician</em></li></ul>
+    </article>
+  </div>
+</section>
+
+<!-- SCROLLYTELLING METHOD -->
+<section id="method" class="scrolly" aria-labelledby="methodTitle">
+  <div class="scrolly-head">
+    <p class="eyebrow reveal">The method</p>
+    <h2 id="methodTitle" class="reveal">How she reads a chart</h2>
+    <p class="intro reveal">Scroll on. The chart builds up one layer at a time, the way Patricia walks a room through a market on air or in a lecture hall.</p>
+  </div>
+  <div class="scrolly-body">
+    <figure class="sticky-chart">
+      <div class="chart-frame">
+        <div class="chart-top">
+          <span class="chart-name">Illustrative pair · daily</span>
+          <span class="chart-step" id="stepBadge">1 / 7</span>
+        </div>
+        <svg id="methodChart" role="img" aria-label="Illustrative candlestick chart that builds up analysis layers as you scroll"></svg>
+        <div class="tip" id="methodTip" hidden></div>
+        <figcaption>Illustrative data, not a real market. Hover or tap a candle for its prices.</figcaption>
+      </div>
+    </figure>
+    <div class="steps">
+      <div class="step" data-step="0">
+        <span class="step-n">01</span>
+        <h3>Start with price itself</h3>
+        <p>Every candle is one session: the body runs from open to close, the wicks show how far price was pushed before it was pulled back. Hollow candles closed higher, filled candles closed lower.</p>
+      </div>
+      <div class="step" data-step="1">
+        <span class="step-n">02</span>
+        <h3>Read the candle shapes</h3>
+        <p>A long lower wick, a <em>spike low</em>, shows sellers were rejected. A doji, where open and close are almost equal, shows indecision. Patricia teaches candlesticks to beginners on IG TV for exactly this reason: they are the crowd's mood in one shape.</p>
+      </div>
+      <div class="step" data-step="2">
+        <span class="step-n">03</span>
+        <h3>Add the moving averages</h3>
+        <p>She often pairs a fast 20-day average with a slow 200-day one. Price under both is a downtrend. When price climbs back over the 200-day line, the longer-term picture is changing.</p>
+      </div>
+      <div class="step" data-step="3">
+        <span class="step-n">04</span>
+        <h3>Find support and the base</h3>
+        <p>When a falling market keeps bouncing off the same level, it is <em>base-building</em>. She watches bases form in stages, re-gauging as the chart develops, rather than calling the bottom on day one.</p>
+      </div>
+      <div class="step" data-step="4">
+        <span class="step-n">05</span>
+        <h3>Confirm with Dow Theory</h3>
+        <p>A new trend is confirmed by higher highs and higher lows. Dow Theory is over a century old and the subject of her 2025 book, because the crowd behaviour it describes has not changed.</p>
+      </div>
+      <div class="step" data-step="5">
+        <span class="step-n">06</span>
+        <h3>Measure the pullback</h3>
+        <p>No trend moves in a straight line. Retracement levels at 38.2%, 50% and 61.8% of the last move show where a healthy pullback might find buyers again.</p>
+      </div>
+      <div class="step" data-step="6">
+        <span class="step-n">07</span>
+        <h3>Turn it into a plan</h3>
+        <p>"A clear strategy, discipline, and a sensible stop-loss level." Analysis only matters once it becomes an entry, a target and a point where you admit you were wrong.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PLAYGROUND -->
+<section id="try" class="block" aria-labelledby="tryTitle">
+  <p class="eyebrow reveal">Try it yourself</p>
+  <h2 id="tryTitle" class="reveal">Tune a moving average</h2>
+  <p class="intro reveal">Drag the slider. A short average hugs price and flips often; a long one is slow but filters noise. Choosing the right one for the market is part of what she teaches.</p>
+  <div class="play reveal">
+    <div class="play-controls">
+      <label for="maLen">Moving average length <output id="maOut">20</output> days</label>
+      <input id="maLen" type="range" min="5" max="120" value="20" step="1">
+      <div class="seg" role="group" aria-label="Chart style">
+        <button type="button" data-style="candle" aria-pressed="true">Candles</button>
+        <button type="button" data-style="line" aria-pressed="false">Line</button>
+      </div>
+    </div>
+    <div class="play-stats">
+      <div><b id="crossCount">0</b><span>times price crossed the average</span></div>
+      <div><b id="lastSignal">-</b><span>where price closed last session</span></div>
+    </div>
+    <div class="chart-frame">
+      <svg id="playChart" role="img" aria-label="Illustrative price chart with an adjustable moving average"></svg>
+      <div class="tip" id="playTip" hidden></div>
+    </div>
+    <details class="table-view">
+      <summary>View the data as a table</summary>
+      <div class="table-wrap"><table id="playTable"><thead><tr><th>Session</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Average</th></tr></thead><tbody></tbody></table></div>
+    </details>
+    <p class="note">Illustrative data, not a real market and not investment advice.</p>
+  </div>
+</section>
+
+<!-- DOW THEORY BOOK -->
+<section id="book" class="block book" aria-labelledby="bookTitle">
+  <div class="book-grid">
+    <div class="book-copy">
+      <p class="eyebrow reveal">Author · March 2025</p>
+      <h2 id="bookTitle" class="reveal"><em>La Théorie de Dow</em></h2>
+      <p class="reveal">Her book makes the case that Dow Theory is still relevant today, and puts the crowd at the centre of it. Markets move in three phases, and each one is driven by a different group of people.</p>
+      <ol class="phases" id="phaseList">
+        <li data-phase="0"><b>Accumulation</b><span>Informed buyers quietly step in while the news is still bad.</span></li>
+        <li data-phase="1"><b>Public participation</b><span>The trend becomes visible, followers arrive and price moves fastest.</span></li>
+        <li data-phase="2"><b>Distribution</b><span>The crowd is all in, the early buyers sell to them, and momentum fades.</span></li>
+      </ol>
+    </div>
+    <figure class="chart-frame book-chart reveal">
+      <svg id="dowChart" role="img" aria-label="Illustrative chart of the three Dow Theory phases"></svg>
+      <figcaption>Illustrative shape of a primary trend. Scroll, hover or tap a phase.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- CAREER -->
+<section id="career" class="block" aria-labelledby="careerTitle">
+  <p class="eyebrow reveal">Career</p>
+  <h2 id="careerTitle" class="reveal">From the trading floor to the lecture hall</h2>
+  <div class="timeline" id="timeline">
+    <div class="tl-line"><span id="tlFill"></span></div>
+    <div class="tl-item"><span class="tl-dot"></span><time>Student years</time><h3>Nottingham and Toulouse</h3><p>A combined honours degree in Finance and French at Nottingham Trent University, with a year at the École Supérieure de Commerce in Toulouse.</p></div>
+    <div class="tl-item"><span class="tl-dot"></span><time>1989</time><h3>Trainee technical analyst</h3><p>Joins Standard &amp; Poor's MMS, working mainly on the foreign exchange research desk.</p></div>
+    <div class="tl-item"><span class="tl-dot"></span><time>Mid-1990s to 2000</time><h3>Head of FX Technical Analysis</h3><p>Runs the technical analysis desk at S&amp;P MMS, covering the major currency markets for institutional clients.</p></div>
+    <div class="tl-item"><span class="tl-dot"></span><time>2000</time><h3>Goes independent</h3><p>Becomes a freelance technical analyst providing FX and equity analysis, and starts running seminars for the French Institute of Bankers, Futures &amp; Options World, Bloomberg and the STA.</p></div>
+    <div class="tl-item"><span class="tl-dot"></span><time>Since then</time><h3>Lecturer, consultant, broadcaster</h3><p>Lectures at LSE, King's College London, Queen Mary University of London, ESCP and OMNES Education. Consults for Reuters, FT Knowledge and the New York Institute of Finance. Regular guest on IG TV.</p></div>
+    <div class="tl-item"><span class="tl-dot"></span><time>March 2025</time><h3>Publishes <em>La Théorie de Dow</em></h3><p>A book on why Dow Theory still matters and the role of the crowd in markets.</p></div>
+    <div class="tl-item now"><span class="tl-dot"></span><time>Today</time><h3>STA board member</h3><p>Back on the Society of Technical Analysts board, involved with its journal and bringing new speakers to its monthly City of London meetings.</p></div>
+  </div>
+</section>
+
+<!-- NETWORK -->
+<section class="block" aria-labelledby="whoTitle">
+  <p class="eyebrow reveal">Who she has worked with</p>
+  <h2 id="whoTitle" class="reveal">Organisations named in her public profile</h2>
+  <div class="seg filters reveal" role="group" aria-label="Filter organisations">
+    <button type="button" data-f="all" aria-pressed="true">All</button>
+    <button type="button" data-f="edu" aria-pressed="false">Teaching</button>
+    <button type="button" data-f="fin" aria-pressed="false">Training &amp; consulting</button>
+    <button type="button" data-f="media" aria-pressed="false">Media &amp; societies</button>
+  </div>
+  <ul class="orgs reveal" id="orgs"></ul>
+</section>
+
+<!-- SERVICES -->
+<section id="services" class="block" aria-labelledby="servTitle">
+  <p class="eyebrow reveal">Work with her</p>
+  <h2 id="servTitle" class="reveal">What Patricia can do for you</h2>
+  <div class="services" id="services-grid"></div>
+
+  <div class="builder reveal" aria-labelledby="buildTitle">
+    <h3 id="buildTitle">Sketch a session</h3>
+    <p>Pick an audience and a format to see the kind of session she could run.</p>
+    <div class="builder-row">
+      <div class="seg" role="group" aria-label="Audience" id="audSeg">
+        <button type="button" data-v="students" aria-pressed="true">Students</button>
+        <button type="button" data-v="pros" aria-pressed="false">Finance professionals</button>
+        <button type="button" data-v="public" aria-pressed="false">General audience</button>
+      </div>
+      <div class="seg" role="group" aria-label="Format" id="fmtSeg">
+        <button type="button" data-v="talk" aria-pressed="true">Talk</button>
+        <button type="button" data-v="workshop" aria-pressed="false">Workshop</button>
+        <button type="button" data-v="panel" aria-pressed="false">Panel</button>
+        <button type="button" data-v="course" aria-pressed="false">Course</button>
+      </div>
+      <div class="seg" role="group" aria-label="Language" id="langSeg">
+        <button type="button" data-v="en" aria-pressed="true">English</button>
+        <button type="button" data-v="fr" aria-pressed="false">Français</button>
+      </div>
+    </div>
+    <div class="plan" id="plan" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- QUOTE -->
+<section class="quote-block" aria-label="In her words">
+  <blockquote class="big-quote" id="bigQuote">
+    <p>"It is definitely not a monotonous job, it requires good analytical and social skills to succeed."</p>
+    <footer>Patricia Elbaz, interviewed in 2017</footer>
+  </blockquote>
+</section>
+
+<!-- CONTACT -->
+<section id="contact" class="block contact" aria-labelledby="contactTitle">
+  <p class="eyebrow reveal">Contact</p>
+  <h2 id="contactTitle" class="reveal">Bring her to your room</h2>
+  <p class="intro reveal">For lectures, corporate training, conference moderation, talks and market commentary, in English or French.</p>
+  <div class="hero-cta reveal">
+    <a class="btn" href="https://www.linkedin.com/in/patricia-elbaz-msta-55338064" target="_blank" rel="noopener">Message on LinkedIn</a>
+    <a class="btn ghost" href="https://www.technicalanalysts.com/meetings/speakers/patricia-elbaz-msta" target="_blank" rel="noopener">STA speaker profile</a>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <p>Patricia Elbaz BA (Comb Hons) MSTA · Member of the Society of Technical Analysts</p>
+  <p class="small">Profile drawn from public sources: the Society of Technical Analysts and The Jewish Weekly (2017). All charts use illustrative data and nothing here is investment advice.</p>
+</footer>
+
+<script src="js/data.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/site.js"></script>
+</body>
+</html>
