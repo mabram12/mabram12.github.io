@@ -88,3 +88,6 @@ const MENU = [
   ]],
 ];
 const POPULAR = ["p-shawarma", "p-schnitzel", "w-shawarma", "m-thigh", "w-schnitzel", "p-thigh", "m-shawarma", "w-thigh", "m-schnitzel", "m-fillet"];
+// "Choice of Salads" on Deliveroo, from screenshots of the app on 22 Dec 2026. Orders store positions in this list, so only add to the end.
+const SALADS = ["Hummus", "Red Chilli 🌶️", "Green Chilli", "Cucumber 🥒", "Tomatoes", "White Cabbage", "Pickled cucumber", "Red Onions", "Fried Onions", "Coleslaw", "Aubergine", "Tahini", "Matbucha", "Amba", "No Salads", "Add chips"];
+const NO_SALAD = 14, CHIPS = 15, MAX_SALADS = 10;

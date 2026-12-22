@@ -18,6 +18,12 @@ let sending = false, note = null, ticks = {}, armed = "";
 const snap = () => JSON.stringify([me.name.trim(), me.items]);
 const count = () => me.items.reduce((a, i) => a + i[1], 0);
 const sum = (items) => items.reduce((a, i) => a + ITEMS[i[0]].price * i[1], 0);
+const hasOpts = (id) => /^[pwm]-/.test(id), needs = (id) => /^[pw]-/.test(id);
+const opts = (i) => i[3] || [];
+const picked = (i) => opts(i).some((o) => o !== CHIPS);
+const detail = (i) => [...opts(i).map((o) => (o === CHIPS ? "+ chips" : SALADS[o])), i[2]].filter(Boolean).join(", ");
+const missing = (i) => (needs(i[0]) && !picked(i) ? `<small class="warn">Salads not chosen yet</small>` : "");
+const cleanOpts = (id, a) => (hasOpts(id) && Array.isArray(a) ? [...new Set(a)].filter((o) => Number.isInteger(o) && o >= 0 && o < SALADS.length).sort((x, y) => x - y) : []);
 const save = () => store.set("me." + code, me);
 
 // ---------- relays: a fresh socket per request, so a phone waking from sleep always works
@@ -39,7 +45,7 @@ function take(ev) {
     if (old && (old.at > ev.created_at || (old.at === ev.created_at && old.ev <= ev.id))) return;
     const o = JSON.parse(NT.nip44.decrypt(ev.content, ck));
     stamps.set(id, { at: ev.created_at, ev: ev.id });
-    const items = (Array.isArray(o.items) ? o.items : []).filter((i) => ITEMS[i[0]] && Number.isInteger(i[1]) && i[1] > 0 && i[1] < 100).map((i) => [i[0], i[1], String(i[2] || "").slice(0, 150)]);
+    const items = (Array.isArray(o.items) ? o.items : []).filter((i) => ITEMS[i[0]] && Number.isInteger(i[1]) && i[1] > 0 && i[1] < 100).map((i) => [i[0], i[1], String(i[2] || "").slice(0, 150), cleanOpts(i[0], i[3])]);
     if (o.gone || !items.length) orders.delete(id); else orders.set(id, { id, name: String(o.name || "No name").slice(0, 40), items, at: ev.created_at });
   } catch {}
 }
@@ -82,18 +88,33 @@ function drawMenu() {
 }
 let ed = null;
 function openItem(id, idx = -1) {
-  const cur = idx >= 0 ? me.items[idx] : null; ed = { id, idx, q: cur ? cur[1] : 1 };
-  $("dName").textContent = ITEMS[id].name; $("dDesc").textContent = ITEMS[id].desc; $("dNote").value = cur ? cur[2] : ""; drawQ(); $("dlg").showModal();
+  const cur = idx >= 0 ? me.items[idx] : null; ed = { id, idx, q: cur ? cur[1] : 1, o: new Set(cur ? opts(cur) : []) };
+  $("dOpts").hidden = !hasOpts(id); $("dErr").hidden = true;
+  const box = (o) => `<label class="opt"><span>${SALADS[o]}</span><input type="checkbox" class="tick" data-o="${o}"></label>`;
+  $("dSal").innerHTML = SALADS.map((_, o) => (o === CHIPS ? "" : box(o))).join(""); $("dChip").innerHTML = box(CHIPS); drawOpts();
+  $("dName").textContent = ITEMS[id].name; $("dDesc").textContent = ITEMS[id].desc; $("dNote").value = cur ? cur[2] : ""; drawQ(); $("dlg").showModal(); $("dlg").scrollTop = 0;
 }
+const nSal = () => [...ed.o].filter((o) => o < NO_SALAD).length;
+function drawOpts() {
+  const n = nSal();
+  $("dCount").textContent = `${needs(ed.id) ? "Required" : "Optional"} · ${n}/${MAX_SALADS} selected`;
+  $("dlg").querySelectorAll("[data-o]").forEach((c) => { const o = +c.dataset.o; c.checked = ed.o.has(o); c.disabled = o < NO_SALAD && !c.checked && n >= MAX_SALADS; });
+}
+$("dOpts").onchange = (e) => {
+  const o = +e.target.dataset.o;
+  if (e.target.checked) { if (o === NO_SALAD) for (const x of [...ed.o]) { if (x < NO_SALAD) ed.o.delete(x); } else if (o < NO_SALAD) ed.o.delete(NO_SALAD); ed.o.add(o); } else ed.o.delete(o);
+  $("dErr").hidden = true; drawOpts();
+};
 function drawQ() { $("dQty").textContent = ed.q; $("dMinus").disabled = ed.q <= (ed.idx >= 0 ? 0 : 1); $("dAdd").textContent = ed.q ? `${ed.idx >= 0 ? "Save" : "Add"} · ${money(ITEMS[ed.id].price * ed.q)}` : "Remove from order"; }
 $("dMinus").onclick = () => { ed.q--; drawQ(); }; $("dPlus").onclick = () => { if (ed.q < 20) ed.q++; drawQ(); }; $("dCancel").onclick = () => $("dlg").close();
 $("dAdd").onclick = () => {
-  const n = $("dNote").value.trim();
-  if (ed.idx >= 0) me.items.splice(ed.idx, 1, ...(ed.q ? [[ed.id, ed.q, n]] : []));
-  else { const same = me.items.find((i) => i[0] === ed.id && i[2] === n); if (same) same[1] = Math.min(99, same[1] + ed.q); else me.items.push([ed.id, ed.q, n]); }
+  const n = $("dNote").value.trim(), o = cleanOpts(ed.id, [...ed.o]);
+  if (ed.q && needs(ed.id) && !picked([0, 0, 0, o])) { $("dErr").textContent = "Pick your salads, or tick No Salads."; $("dErr").hidden = false; return; }
+  if (ed.idx >= 0) me.items.splice(ed.idx, 1, ...(ed.q ? [[ed.id, ed.q, n, o]] : []));
+  else { const same = me.items.find((i) => i[0] === ed.id && i[2] === n && String(opts(i)) === String(o)); if (same) same[1] = Math.min(99, same[1] + ed.q); else me.items.push([ed.id, ed.q, n, o]); }
   $("dlg").close(); note = null; save(); drawBasket();
 };
-const asText = (o) => `${o.name}\n` + o.items.map((i) => `${i[1]} x ${ITEMS[i[0]].name}${i[2] ? ` (${i[2]})` : ""}`).join("\n");
+const asText = (o) => `${o.name}\n` + o.items.map((i) => `${i[1]} x ${ITEMS[i[0]].name}${detail(i) ? ` (${detail(i)})` : ""}`).join("\n");
 function status() {
   const has = me.items.length, isSent = me.sent && me.sent === snap();
   $("send").disabled = sending || !has || isSent;
@@ -103,7 +124,7 @@ function status() {
 }
 function drawBasket() {
   const has = me.items.length;
-  $("basket").innerHTML = `<h2>Your order</h2>` + (has ? me.items.map((i, k) => `<div class="line"><b>${i[1]}×</b><div class="g">${ITEMS[i[0]].name}<small>${money(ITEMS[i[0]].price * i[1])}${i[2] ? " · " + esc(i[2]) : ""}</small></div><button class="link" data-e="${k}" aria-label="Change ${ITEMS[i[0]].name}">Change</button></div>`).join("") + `<div class="tot"><span>Your total</span><span>${money(sum(me.items))}</span></div>` : `<p class="sub">Tap a dish to add it.</p>`)
+  $("basket").innerHTML = `<h2>Your order</h2>` + (has ? me.items.map((i, k) => `<div class="line"><b>${i[1]}×</b><div class="g">${ITEMS[i[0]].name}<small>${money(ITEMS[i[0]].price * i[1])}${detail(i) ? " · " + esc(detail(i)) : ""}</small>${missing(i)}</div><button class="link" data-e="${k}" aria-label="Change ${ITEMS[i[0]].name}">Change</button></div>`).join("") + `<div class="tot"><span>Your total</span><span>${money(sum(me.items))}</span></div>` : `<p class="sub">Tap a dish to add it.</p>`)
     + `<label for="nm">Your name</label><input type="text" id="nm" maxlength="40" autocomplete="given-name" value="${esc(me.name)}"><button class="btn" id="send"></button>`
     + (note ? `<p class="msg ${note.bad ? "bad" : ""}" role="status">${esc(note.t)}</p>` : "")
     + (note && note.bad && note.wa ? `<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("Pita order for " + asText(me))}">Send it by WhatsApp instead</a>` : "")
@@ -130,7 +151,7 @@ async function send() {
 // ---------- everyone's orders
 function combined() {
   const m = new Map();
-  for (const o of orders.values()) for (const [id, q, n] of o.items) { const k = id + "|" + n.toLowerCase(); const x = m.get(k) || { k, id, n, q: 0, who: [] }; x.q += q; x.who.push(o.name + (q > 1 ? " ×" + q : "")); m.set(k, x); }
+  for (const o of orders.values()) for (const i of o.items) { const [id, q] = i, n = detail(i), k = id + "|" + n.toLowerCase(); const x = m.get(k) || { k, id, n, i, q: 0, who: [] }; x.q += q; x.who.push(o.name + (q > 1 ? " ×" + q : "")); m.set(k, x); }
   return [...m.values()].sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 }
 function drawAll() {
@@ -139,8 +160,8 @@ function drawAll() {
   $("sync").className = "msg" + (loaded && !reached && !loading ? " bad" : !loaded && !loading ? " bad" : "");
   $("sync").textContent = !loaded ? (loading ? "Loading orders…" : "Can't reach the orders right now. Trying again shortly.") : !reached && !loading ? "Connection lost, so this list may be out of date. Trying again shortly." : "New orders appear here by themselves.";
   const c = combined();
-  $("combined").innerHTML = `<h2>To add on Deliveroo</h2>` + (c.length ? c.map((x) => { const t = ticks[x.k] === x.q; return `<label class="line" style="margin:0;font-weight:400"><input type="checkbox" class="tick" data-k="${esc(x.k)}" data-q="${x.q}" ${t ? "checked" : ""}><span class="g ${t ? "done" : ""}"><b>${x.q}× ${ITEMS[x.id].name}</b>${x.n ? `<small>${esc(x.n)}</small>` : ""}<small>${esc(x.who.join(", "))}</small></span></label>`; }).join("") + `<div class="tot"><span>Food total</span><span>${money(tot)}</span></div><button class="btn sec" id="copy">Copy the full list</button><a class="btn" target="_blank" rel="noopener" href="https://deliveroo.co.uk/menu/london/golders-green/pita">Open Pita on Deliveroo</a>` : `<p class="sub">No orders yet.</p>`);
-  $("people").innerHTML = `<h2>By person</h2>` + (list.length ? list.map((o) => `<div class="line"><div class="g"><b>${esc(o.name)}</b> · ${money(sum(o.items))}${o.items.map((i) => `<small>${i[1]}× ${ITEMS[i[0]].name}${i[2] ? " (" + esc(i[2]) + ")" : ""}</small>`).join("")}</div><div><button class="link" data-ed="${esc(o.id)}">Edit</button><br><button class="link bad" data-rm="${esc(o.id)}">${armed === o.id ? "Tap to confirm" : "Remove"}</button></div></div>`).join("") : `<p class="sub">Share the link so people can add theirs.</p>`) + `<button class="btn sec" id="share">Share the link</button>`;
+  $("combined").innerHTML = `<h2>To add on Deliveroo</h2>` + (c.length ? c.map((x) => { const t = ticks[x.k] === x.q; return `<label class="line" style="margin:0;font-weight:400"><input type="checkbox" class="tick" data-k="${esc(x.k)}" data-q="${x.q}" ${t ? "checked" : ""}><span class="g ${t ? "done" : ""}"><b>${x.q}× ${ITEMS[x.id].name}</b>${x.n ? `<small>${esc(x.n)}</small>` : ""}${missing(x.i)}<small>${esc(x.who.join(", "))}</small></span></label>`; }).join("") + `<div class="tot"><span>Food total</span><span>${money(tot)}</span></div><button class="btn sec" id="copy">Copy the full list</button><a class="btn" target="_blank" rel="noopener" href="https://deliveroo.co.uk/menu/london/golders-green/pita">Open Pita on Deliveroo</a>` : `<p class="sub">No orders yet.</p>`);
+  $("people").innerHTML = `<h2>By person</h2>` + (list.length ? list.map((o) => `<div class="line"><div class="g"><b>${esc(o.name)}</b> · ${money(sum(o.items))}${o.items.map((i) => `<small>${i[1]}× ${ITEMS[i[0]].name}${detail(i) ? " (" + esc(detail(i)) + ")" : ""}</small>${missing(i)}`).join("")}</div><div><button class="link" data-ed="${esc(o.id)}">Edit</button><br><button class="link bad" data-rm="${esc(o.id)}">${armed === o.id ? "Tap to confirm" : "Remove"}</button></div></div>`).join("") : `<p class="sub">Share the link so people can add theirs.</p>`) + `<button class="btn sec" id="share">Share the link</button>`;
   $("combined").querySelectorAll(".tick").forEach((t) => (t.onchange = () => { if (t.checked) ticks[t.dataset.k] = +t.dataset.q; else delete ticks[t.dataset.k]; store.set("ticks." + code, ticks); drawAll(); }));
   $("people").querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => { const o = orders.get(b.dataset.ed); me = { id: o.id, name: o.name, items: o.items.map((i) => [...i]), sent: "" }; me.sent = snap(); note = null; save(); drawBasket(); show("menu"); $("basket").scrollIntoView(); }));
   $("people").querySelectorAll("[data-rm]").forEach((b) => (b.onclick = async () => { const id = b.dataset.rm; if (armed !== id) { armed = id; return drawAll(); } armed = ""; b.disabled = true; b.textContent = "Removing…";
