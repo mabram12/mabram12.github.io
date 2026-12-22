@@ -58,13 +58,19 @@ button:focus-visible,.padfocus{outline:3px solid #ffe14d;outline-offset:2px}
 #start{align-items:flex-end;justify-content:flex-start}
 #start .card{width:min(400px,100%)}
 h1{margin:0 0 4px;font-weight:400;font-size:46px;line-height:1;color:#ffcf33;text-shadow:0 4px 0 #a35a00}
-#name{width:100%;border:0;border-radius:10px;background:#0f1c30;padding:12px 14px;margin-bottom:12px;font-size:18px;-webkit-user-select:text;user-select:text}#name:focus{outline:3px solid #ffcf33}
+#says{position:absolute;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 64px);display:grid;grid-template-columns:1fr 1fr;gap:6px;width:250px}
+.touch #says{right:calc(env(safe-area-inset-right) + 138px);bottom:calc(env(safe-area-inset-bottom) + 136px);width:min(230px,calc(100vw - 150px))}
+#says button{padding:10px 6px;font-size:15px;background:rgba(15,28,48,.85)}
+.who{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;font-size:17px;border-top:1px solid #33455f}.who small{color:#a9b9cf}.who button{font-size:13px;padding:8px 10px}
+#with{width:100%;margin-top:9px}
+#code{text-transform:uppercase;letter-spacing:3px;text-align:center}
+#name,#code{width:100%;border:0;border-radius:10px;background:#0f1c30;padding:12px 14px;margin-bottom:12px;font-size:18px;-webkit-user-select:text;user-select:text}#name:focus,#code:focus{outline:3px solid #ffcf33}
 #go{width:100%;font-size:24px;margin-top:12px;position:sticky;bottom:0}
 .prow{display:flex;align-items:center;gap:7px;margin:9px 0;flex-wrap:wrap}.prow span{width:44px;font-size:15px}
 .sw{width:32px;height:32px;padding:0;border-radius:8px}.hat{padding:7px 9px;font-size:13px}.prow .on{outline:3px solid #fff;outline-offset:1px}
 @media(max-height:480px){.toast{font-size:16px}#toasts{top:20%}#cash{font-size:30px}.touch #goalbox{top:calc(env(safe-area-inset-top) + 72px)}.touch #side{flex-direction:row;bottom:calc(env(safe-area-inset-bottom) + 16px);right:calc(env(safe-area-inset-right) + 128px)}h1{font-size:34px}.prow{margin:5px 0}}
 @media(max-width:420px){.sw{width:28px;height:28px}.hat{padding:7px 6px;font-size:12px}.prow{gap:6px}.prow span{width:38px}}
-@media(max-height:480px){.card{padding:14px 18px}.card p{margin-bottom:8px}#mbtns{grid-template-columns:1fr 1fr}#modal .card{width:min(560px,100%)}#start .card>p{display:none}#name{padding:8px 12px;margin-bottom:6px}.sw{width:27px;height:27px}#go{padding:8px;margin-top:6px}}
+@media(max-height:480px){.card{padding:14px 18px}.card p{margin-bottom:8px}#mbtns{grid-template-columns:1fr 1fr}#modal .card{width:min(560px,100%)}#start .card>p{display:none}#name{padding:8px 12px;margin-bottom:6px}.sw{width:27px;height:27px}#go,#with{padding:7px;margin-top:6px;font-size:18px}.touch #says{bottom:calc(env(safe-area-inset-bottom) + 66px);right:calc(env(safe-area-inset-right) + 128px)}}
 </style>
 </head>
 <body>
@@ -75,7 +81,8 @@ h1{margin:0 0 4px;font-weight:400;font-size:46px;line-height:1;color:#ffcf33;tex
   <div id="board"><table><thead><tr><th>Baron</th><th>Rebirths</th><th>Cash</th></tr></thead><tbody id="rows"></tbody></table></div>
   <div id="toasts"></div>
   <div id="stick"><div id="knob"></div></div>
-  <div id="side"><button id="home">Home</button><button id="menu">Menu</button></div>
+  <div id="side"><button id="chat" hidden>Chat</button><button id="friends">Friends</button><button id="home">Home</button><button id="menu">Menu</button></div>
+  <div id="says" hidden></div>
   <button id="jump">Jump</button>
 </div>
 <div id="start" class="sheet"><div class="card">
@@ -84,10 +91,11 @@ h1{margin:0 0 4px;font-weight:400;font-size:46px;line-height:1;color:#ffcf33;tex
   <input id="name" maxlength="14" placeholder="Your name" aria-label="Your name" autocomplete="off">
   <div id="picker"></div>
   <button id="go" class="hot">Play</button>
+  <button id="with">Play with friends</button>
 </div></div>
 <div id="modal" class="sheet" hidden><div class="card"><h2 id="mtitle"></h2><div id="mbody"></div><div id="mbtns"></div></div></div>
 <div id="nogl" class="sheet" hidden><div class="card"><h2>This browser can't show 3D</h2><p>Block Baron needs WebGL, which this browser doesn't have (the PS4's built-in browser is one of these). Open it on a phone, tablet or computer.</p></div></div>
-<script src="game.js" defer></script>
+<script src="game.js?v=2" defer></script>
 <script src="/nav.js" data-mode="float" defer></script>
 </body>
 </html>
