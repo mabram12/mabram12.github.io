@@ -197,10 +197,13 @@ function pause(){if(state==='play')state='pause';else if(state==='pause')state='
 /* input */
 var keys={},mouse={x:W/2,y:H/2,down:false},prevBtn=[],padSeen=false,lastInput='none yet',
     pad={mx:0,my:0,ax:0,ay:0,fire:false},manualAim=false,sel=0,navHeld=false,
-    padInfo='',padX=false,padLast=0;
+    padInfo='',padX=false,padLast=0,keyMove=0,downAt=0,events={};
 /* On a console the same X press can arrive as a pad button AND a cursor click.
    Once the pad has reported X itself, the click copy is ignored while the pad is in use. */
 function padOwnsClicks(){return padX&&Date.now()-padLast<5000;}
+/* Without the Gamepad API the left stick only moves the browser's cursor, so the
+   player follows the cursor: the stick still steers, and X (a click) dashes. */
+function cursorMode(){var n=Date.now();return n-padLast>5000&&n-keyMove>5000;}
 function toCanvas(e){var r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};}
 var BTN=[
  {label:'DASH',x:20,f:doDash},{label:'GRENADE',x:272,f:doNade},{label:'KILLSTREAK',x:524,f:doStreak},
@@ -215,8 +218,11 @@ function confirm(){
   else if(state==='pause')state='play';
   else if(state==='upgrade')choose(sel);
 }
-cv.onmousemove=function(e){var p=toCanvas(e);mouse.x=p.x;mouse.y=p.y;if(state==='upgrade'&&!padOwnsClicks()){var i=cardAt(p);if(i>=0)sel=i;}};
-cv.onmousedown=function(e){
+window.onmousemove=function(e){var p=toCanvas(e);if(p.x===mouse.x&&p.y===mouse.y)return;mouse.x=p.x;mouse.y=p.y;events.move=1;
+  if(state==='play'&&cursorMode()&&p.y<BOT)P.dest={x:p.x,y:clamp(p.y,TOP+14,BOT-14)};
+  if(state==='upgrade'&&!padOwnsClicks()){var i=cardAt(p);if(i>=0)sel=i;}};
+function press(e){
+  downAt=Date.now();events.click=1;
   if(e.preventDefault)e.preventDefault();
   unlock();pollPad();
   if(padOwnsClicks())return;
@@ -225,11 +231,18 @@ cv.onmousedown=function(e){
   if(state!=='play'){confirm();return;}
   if(p.y>=BOT){for(var i=0;i<BTN.length;i++)if(p.x>=BTN[i].x&&p.x<BTN[i].x+232)BTN[i].f();return;}
   P.dest={x:p.x,y:clamp(p.y,TOP+14,BOT-14)};
-};
+  var ex=P.dest.x-P.x,ey=P.dest.y-P.y,el=Math.sqrt(ex*ex+ey*ey);
+  if(cursorMode()&&el>40){P.dx=ex/el;P.dy=ey/el;doDash();}
+}
+window.onmousedown=press;
+/* some console browsers only send the finished click */
+window.onclick=function(e){if(Date.now()-downAt>1000){press(e);mouse.down=false;}};
+window.addEventListener('wheel',function(){events.wheel=1;lastInput='scroll';},false);
+window.addEventListener('gamepadconnected',function(){events.pad=1;},false);
 window.onmouseup=function(){mouse.down=false;};
-cv.oncontextmenu=function(){return false;};
+window.oncontextmenu=function(){return false;};
 window.onkeydown=function(e){
-  var k=e.keyCode;lastInput='key '+k;unlock();
+  var k=e.keyCode;lastInput='key '+k;events.key=1;unlock();
   if(keys[k])return;keys[k]=true;
   if(k===13){confirm();}
   if(state==='upgrade'){if(k===37||k===65)sel=(sel+2)%3;if(k===39||k===68)sel=(sel+1)%3;if(k>=49&&k<=51)choose(k-49);if(k===32)confirm();}
@@ -239,11 +252,17 @@ window.onkeydown=function(e){
 };
 window.onkeyup=function(e){keys[e.keyCode]=false;};
 
+function busy(p){
+  var i,b;
+  for(i=0;i<p.buttons.length;i++){b=p.buttons[i];if(b&&(b===1||b.pressed||b.value>0.5))return true;}
+  for(i=0;i<Math.min(4,p.axes.length);i++)if(Math.abs(p.axes[i])>0.3)return true;
+  return false;
+}
 function pollPad(){
   var list=null;
   try{list=navigator.getGamepads?navigator.getGamepads():(navigator.webkitGetGamepads?navigator.webkitGetGamepads():null);}catch(e){}
   var p=null,i;
-  if(list)for(i=0;i<list.length;i++)if(list[i]){p=list[i];break;}
+  if(list)for(i=0;i<list.length;i++)if(list[i]){if(!p||busy(list[i]))p=list[i];if(busy(p))break;}
   pad.mx=pad.my=pad.ax=pad.ay=0;pad.fire=false;
   if(!p)return;
   padSeen=true;padInfo=(p.mapping||'raw')+' '+p.buttons.length+'b '+p.axes.length+'a '+String(p.id||'').slice(0,40);
@@ -291,6 +310,7 @@ function update(dt){
   /* movement: stick or keys, otherwise walk to the last cursor click */
   var mx=pad.mx+((keys[68]||keys[39])?1:0)-((keys[65]||keys[37])?1:0),
       my=pad.my+((keys[83]||keys[40])?1:0)-((keys[87]||keys[38])?1:0);
+  if(keys[87]||keys[65]||keys[83]||keys[68]||keys[37]||keys[38]||keys[39]||keys[40])keyMove=Date.now();
   if(mx||my)P.dest=null;
   else if(P.dest){var ddx=P.dest.x-P.x,ddy=P.dest.y-P.y,dd=Math.sqrt(ddx*ddx+ddy*ddy);
     if(dd<8)P.dest=null;else{mx=ddx/dd;my=ddy/dd;}}
@@ -454,7 +474,7 @@ function drawHud(){
   text('STREAK '+streak+(STREAKS[nextStreak]?'  >  '+STREAKS[nextStreak].name+' at '+STREAKS[nextStreak].at:''),1260,42,15,'#9cf','right');
   if(combo>=10)text('COMBO '+combo+'  x'+(1+Math.min(4,Math.floor(combo/10))),640,84,22,'#ffb030');
   rect(0,BOT,W,H-BOT,'rgba(0,0,0,0.85)');
-  var sub=[P.dash>0?'recharging':'ready  (✕)',P.nades+' left  (R1)',held.length?STREAKS[held[0]].name+(held.length>1?' +'+(held.length-1):'')+'  (△)':'none yet','(L1)','(OPTIONS)'];
+  var pd=padX||padLast,sub=[P.dash>0?'recharging':'ready  (✕)',P.nades+' left'+(pd?'  (R1)':''),held.length?STREAKS[held[0]].name+(held.length>1?' +'+(held.length-1):'')+(pd?'  (△)':''):'none yet',pd?'(L1)':'',pd?'(OPTIONS)':''];
   for(var i=0;i<BTN.length;i++){var on=(i===2&&held.length);
     rect(BTN[i].x,BOT+10,232,72,on?(Math.floor(time*4)%2?'#8a5a10':'#b07818'):'#2a2e33');
     text(BTN[i].label,BTN[i].x+116,BOT+36,22,'#fff');text(sub[i],BTN[i].x+116,BOT+62,15,'#bbb');}
@@ -462,7 +482,9 @@ function drawHud(){
 }
 function inputInfo(){
   text('Controller detected: '+(padSeen?'YES':'no (press a button)')+'   •   Last input: '+lastInput,640,state==='pause'?560:655,20,'#aaa');
-  if(padInfo)text(padInfo,640,state==='pause'?590:685,16,'#888');
+  var api=navigator.getGamepads?'yes':navigator.webkitGetGamepads?'webkit':'none',ev=[];
+  for(var k in events)ev.push(k);
+  text('v2  •  Pad support: '+api+'  •  Seen: '+(ev.join(' ')||'nothing')+(padInfo?'  •  '+padInfo:''),640,state==='pause'?590:685,16,'#999');
 }
 function draw(){
   g.save();
@@ -478,9 +500,9 @@ function draw(){
     text('CONTROLLER MODE (if detected below)',640,340,22,'#ffe27a');
     text('Left stick move  •  Right stick aim (+25% damage)  •  ✕ dash  •  R1 grenade',640,372,19,'#ddd');
     text('△ killstreak  •  □ reload  •  L1 swap gun  •  OPTIONS pause',640,398,19,'#ddd');
-    text('CURSOR MODE (always works)',640,440,22,'#ffe27a');
-    text('Click where you want to walk. Aiming and firing are automatic.',640,472,19,'#ddd');
-    text('Click the buttons along the bottom for dash, grenade, killstreak and gun swap.',640,498,19,'#ddd');
+    text('CURSOR MODE (if no controller is detected)',640,440,22,'#ffe27a');
+    text('Left stick moves the cursor and your survivor follows it. ✕ dashes. Aiming and firing are automatic.',640,472,19,'#ddd');
+    text('Press ✕ on the buttons along the bottom for grenade, killstreak and gun swap.',640,498,19,'#ddd');
     text('Killstreaks (kills without getting hit): '+STREAKS.map(function(s){return s.at+' '+s.name;}).join('  •  '),640,556,17,'#9cf');
     text('Best: wave '+best.wave+'  •  score '+best.score,640,600,20,'#ccc');
     inputInfo();
