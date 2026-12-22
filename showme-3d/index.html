@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Show Me</title>
+<meta name="claude:search" content="Interactive 3D step-by-step guides for putting things together, doing household jobs and fixing things that stopped working. Search for a product, upload the instructions or describe the problem, then follow an animated 3D model with a checklist, read-aloud and an easy mode. Sky-blue stage with a white instruction panel, like a brick-set booklet.">
+<meta name="description" content="Search a product, photograph the instructions or describe a problem, and follow an interactive 3D guide with a checklist.">
+<meta name="theme-color" content="#a9dbf5">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="/nav.js" data-mode="push" defer></script>
+</head>
+<body>
+<header id="top">
+  <button id="home" type="button" class="brand"><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path fill="#d2231a" d="M16 2 29 9v14l-13 7L3 23V9z"/><path fill="#ff6b5e" d="m16 2 13 7-13 7L3 9z"/><path fill="#a3160f" d="M16 16v14L3 23V9z"/><path fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m18.500 21 2.600 2 4.600-7"/></svg>Show Me</button>
+  <span class="grow"></span>
+  <button id="easy" type="button" aria-pressed="false">Easy mode</button>
+  <button id="settings" type="button">Settings</button>
+</header>
+
+<main id="start" class="split">
+  <section class="stage" id="demo" aria-label="Example: a small table being put together"></section>
+  <section class="panel">
+    <h1>What do you need help with?</h1>
+    <div class="tabs" role="tablist" aria-label="Kind of help">
+      <button type="button" role="tab" id="t-build" aria-controls="f-build" aria-selected="true">Build something</button>
+      <button type="button" role="tab" id="t-task" aria-controls="f-task" aria-selected="false">Do a job</button>
+      <button type="button" role="tab" id="t-fix" aria-controls="f-fix" aria-selected="false">Fix a problem</button>
+    </div>
+    <form id="f-build" role="tabpanel" aria-labelledby="t-build">
+      <label for="product">What are you putting together?</label>
+      <div class="row"><input id="product" autocomplete="off" placeholder="IKEA KALLAX shelf, or the number on the box"><button class="mic" type="button" data-for="product" hidden aria-label="Speak instead of typing"></button></div>
+      <div id="b-files" class="files"></div>
+      <label class="drop" for="b-up"><b>Add the instructions</b><span>Photos or a PDF give the most accurate guide</span><input id="b-up" type="file" accept="image/*,application/pdf" multiple></label>
+      <button class="go" id="b-go">Find my product</button>
+    </form>
+    <form id="f-task" role="tabpanel" aria-labelledby="t-task" hidden>
+      <label for="job">What needs doing?</label>
+      <div class="row"><textarea id="job" rows="3" placeholder="Bleed a radiator that is cold at the top"></textarea><button class="mic" type="button" data-for="job" hidden aria-label="Speak instead of typing"></button></div>
+      <fieldset><legend>Who is it for?</legend><label><input type="radio" name="who" id="who-me" value="me" checked><span>Me</span></label><label><input type="radio" name="who" id="who-older" value="older"><span>Someone who finds this hard</span></label></fieldset>
+      <div id="t-files" class="files"></div>
+      <label class="drop" for="t-up"><b>Add a photo</b><span>Optional. It helps match what you have</span><input id="t-up" type="file" accept="image/*,application/pdf" multiple></label>
+      <button class="go">Make the guide</button>
+    </form>
+    <form id="f-fix" role="tabpanel" aria-labelledby="t-fix" hidden>
+      <label for="device">What is not working?</label>
+      <div class="row"><input id="device" autocomplete="off" placeholder="HP DeskJet 2720 printer"><button class="mic" type="button" data-for="device" hidden aria-label="Speak instead of typing"></button></div>
+      <p class="hint">Not sure of the model? Just put “printer”. You will be shown where to find it.</p>
+      <label for="problem">What is it doing?</label>
+      <div class="row"><textarea id="problem" rows="2" placeholder="Leave this empty if you do not know"></textarea><button class="mic" type="button" data-for="problem" hidden aria-label="Speak instead of typing"></button></div>
+      <fieldset><legend>How do you want help?</legend><label><input type="radio" name="how" id="how-live" value="live" checked><span>Ask me questions now</span></label><label><input type="radio" name="how" id="how-send" value="send"><span>Make a guide to send someone</span></label></fieldset>
+      <div id="x-files" class="files"></div>
+      <label class="drop" for="x-up"><b>Add a photo</b><span>Optional. The screen, lights or label</span><input id="x-up" type="file" accept="image/*,application/pdf" multiple></label>
+      <button class="go">Start</button>
+    </form>
+    <p id="err" class="err" role="alert" hidden></p>
+    <p id="noai" class="hint" hidden></p>
+    <section id="mine" hidden><h2>Your guides</h2><ul class="list" id="minelist"></ul></section>
+    <section><h2>Ready to use now</h2><ul class="cards" id="lib"></ul></section>
+  </section>
+</main>
+
+<main id="busy" hidden>
+  <div class="work"><svg class="cube" viewBox="0 0 64 64" aria-hidden="true"><path fill="#ff6b5e" d="m32 6 24 13-24 13L8 19z"/><path fill="#d2231a" d="M32 32v26l24-13V19z"/><path fill="#a3160f" d="M32 32v26L8 45V19z"/></svg>
+    <h1 id="b-title"></h1><p id="b-note" role="status"></p><ol id="b-steps"></ol>
+    <div class="acts"><button id="b-open" type="button" class="go" hidden>Open it now</button><button id="b-stop" type="button">Stop</button></div></div>
+</main>
+
+<main id="pick" hidden><div class="work"><h1>Is it one of these?</h1><ul id="matches"></ul><div class="acts"><button id="p-back" type="button">Search again</button></div></div></main>
+
+<main id="guide" class="split" hidden>
+  <section class="stage" id="stage" aria-label="3D picture of this step">
+    <div id="num" aria-hidden="true"></div>
+    <div class="ctl"><button id="replay" type="button">Replay</button><input id="scrub" type="range" min="0" max="1" step="0.005" value="1" aria-label="Move through this step"><button id="reset" type="button">Reset view</button></div>
+  </section>
+  <section class="panel" id="panel" tabindex="-1">
+    <p id="g-kick"></p><h1 id="g-title"></h1><p id="g-text"></p>
+    <div id="g-ask" hidden></div>
+    <div id="g-body"></div>
+    <div class="acts" id="g-acts"><button id="read" type="button">Read aloud</button><button id="stuck" type="button">I’m stuck</button><button id="share" type="button">Send to someone</button></div>
+  </section>
+  <footer><button id="prev" type="button">Back</button><nav id="bar" aria-label="Steps"></nav><span id="count"></span><button id="next" type="button" class="go">Start</button></footer>
+</main>
+
+<dialog id="d-share" aria-labelledby="s-h"><h2 id="s-h">Send this guide</h2><p>Anyone with the link can open it. They do not need an account, and it opens in easy mode if you want.</p>
+  <label class="tick"><input type="checkbox" id="s-easy" checked><span>Open in easy mode: large words, read aloud</span></label>
+  <label for="s-link">Link</label><input id="s-link" readonly><p class="hint">The whole guide is inside the link, so it is long. That is normal.</p>
+  <div class="acts"><button id="s-copy" type="button" class="go">Copy link</button><button type="button" data-close>Close</button></div></dialog>
+<dialog id="d-stuck" aria-labelledby="k-h"><h2 id="k-h">What’s wrong?</h2><p id="k-a" role="status" hidden></p>
+  <form id="k-form"><label for="k-q">Say what you can see, or what does not match</label><div class="row"><textarea id="k-q" rows="3" placeholder="My screw is longer than the one in the picture"></textarea><button class="mic" type="button" data-for="k-q" hidden aria-label="Speak instead of typing"></button></div>
+  <div id="k-files" class="files"></div><label class="drop" for="k-up"><b>Add a photo</b><span>Optional</span><input id="k-up" type="file" accept="image/*" multiple></label>
+  <div class="acts"><button class="go" id="k-go">Ask</button><button type="button" data-close>Close</button></div></form></dialog>
+<dialog id="d-set" aria-labelledby="e-h"><h2 id="e-h">Settings</h2><div id="e-key"><h3>Connect Claude</h3><p>The ready-made guides and guides people send you work without this. To make new guides here, paste a Claude API key from <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>. It stays on this device and is only sent to Claude. Each guide is charged to that account.</p>
+  <form id="e-form"><label for="e-in">Claude API key</label><input id="e-in" type="password" autocomplete="off" placeholder="sk-ant-…"><div class="acts"><button class="go">Save key</button><button type="button" id="e-del" hidden>Remove key</button></div></form></div>
+  <p id="e-in-claude" hidden>You are using Show Me inside Claude, so new guides use your own Claude account. There is nothing to set up.</p>
+  <div class="acts"><button type="button" data-close>Close</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script src="vendor/three.js"></script>
+<script src="js/models.js"></script><script src="js/guide.js"></script><script src="js/viewer.js"></script><script src="js/library.js"></script><script src="js/ai.js"></script><script src="js/app.js"></script>
+</body>
+</html>
