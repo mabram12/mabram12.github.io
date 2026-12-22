@@ -38,6 +38,13 @@
   function drawFiles(k) { $(k + '-files').replaceChildren(...files[k].map((f, i) => h('button', { type: 'button', title: 'Remove', onclick: () => { files[k].splice(i, 1); drawFiles(k); } }, '✕ ' + (f.name || 'Photo')))); if (k === 'b') $('b-go').textContent = files.b.length ? 'Make the guide' : 'Find my product'; }
   for (const k in files) { const add = L => { for (const f of L) if (/^image\/|pdf$/i.test(f.type) || /\.(pdf|jpe?g|png|webp|heic)$/i.test(f.name)) files[k].push(f); else toast(`“${f.name}” is not a picture or a PDF.`); files[k] = files[k].slice(0, 20); drawFiles(k); }, i = $(k + '-up'), d = i.closest('.drop'); i.onchange = () => { add(i.files); i.value = ''; }; d.ondragover = e => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over'); d.ondrop = e => { e.preventDefault(); d.classList.remove('over'); add(e.dataTransfer.files); }; }
 
+  // --- finding the model from a photo ---------------------------------------------------------
+  const FIELD = { b: 'product', x: 'device' };
+  const snap = (k, more) => { const L = [...more].filter(f => /^image\//i.test(f.type) || /\.(jpe?g|png|webp|heic)$/i.test(f.name)); if (L.length < more.length) toast('Only pictures work here.'); return L; };
+  const identify = (k, shots) => { shots = shots.slice(-4); const typed = $(FIELD[k]).value.trim(); $('err').hidden = true; return attempt(async () => { const r = await run('Looking at your photo', o => AI.identify(shots, { ...o, typed, fix: k === 'x' }), { quick: true }); if (r) pick(r.matches, typed || r.thing, { k, shots, ...r }); }); };
+  const camera = (id, k, had = []) => { const i = $(id); i.onclick = e => { if (!AI.ready) { e.preventDefault(); needAI(); } }; i.onchange = () => { const L = snap(k, i.files); i.value = ''; if (L.length) identify(k, [...had, ...L]); }; };
+  for (const k in FIELD) for (const s of ['cam', 'pic']) camera(`${k}-${s}`, k);
+
   // --- making a guide --------------------------------------------------------------------
   const needAI = () => { if (AI.ready) return true; if (inClaude) fail(Error('Claude is not available on this page right now, so only the ready-made guides will open.')); else settings(); return false; };
   async function sheet(g) { const v = new SM.Viewer({ off: true }); try { const c = v.sheet(g), boxes = v.boxes; return { blob: await new Promise(r => c.toBlob(r, 'image/jpeg', .85)), boxes }; } finally { v.dispose(); } }
@@ -57,11 +64,24 @@
     if (files.b.length) return attempt(async () => { const g = await run('Reading your instructions', o => AI.photos(q, { ...o, files: files.b })); if (g) { files.b = []; drawFiles('b'); finish(g); } });
     if (!q) return fail(Error('Type the name of the product, or add a photo of the instructions.'));
     attempt(async () => { const L = await run('Looking for it', o => AI.find(q, o), { quick: true }); if (!L) return; pick(L, q); }); };
-  function pick(L, q) {
-    screen('pick'); const build = m => attempt(async () => finish(await run('Working it out', o => AI.product(m, '', o)))); const ex = (u, t) => u ? h('a', { href: u, target: '_blank', rel: 'noopener' }, t) : '';
+  let thumbs = [];
+  function pick(L, q, ph) {
+    screen('pick'); const fix = ph?.k === 'x', build = m => attempt(async () => finish(await run('Working it out', o => AI.product(m, '', { ...o, files: ph?.shots }))));
+    thumbs.forEach(u => URL.revokeObjectURL(u)); thumbs = (ph?.shots || []).map(f => URL.createObjectURL(f)); $('p-seen').hidden = !ph; $('p-back').textContent = ph ? 'Type it instead' : 'Search again'; $('p-back').dataset.k = ph?.k || 'b';
+    $('p-title').textContent = !ph ? 'Is it one of these?' : !L.length ? 'That photo was not enough' : L[0].sure === 'exact' ? 'Found it. Is this right?' : 'Is it one of these?';
+    // Fixing needs one more thing, what is wrong, so the exact name goes into the form and the photo goes with it.
+    const useFix = name => { home(); tab('fix'); $('device').value = name; files.x = [...ph.shots]; drawFiles('x'); toast('Now say what it is doing, or just press Start.'); $('problem').focus(); };
+    if (ph) {
+      const more = (id, t, cap) => h('label', { htmlFor: id, className: cap ? 'cam' : '' }, t, h('input', { type: 'file', id, accept: 'image/*', ...(cap ? { capture: 'environment' } : { multiple: true }) })), SURE = { exact: 'Exact match', likely: 'Very likely', maybe: 'Possible' };
+      $('p-seen').replaceChildren(h('div', { className: 'shots' }, ...thumbs.map(u => h('img', { src: u, alt: 'Your photo' }))));
+      $('matches').replaceChildren(...L.map(m => h('li', {}, h('span', { className: 'sure' }, SURE[m.sure]), h('b', {}, m.name), h('span', {}, m.detail), m.why ? h('span', { className: 'why' }, m.why) : '', h('div', { className: 'acts' }, h('button', { type: 'button', className: 'go', onclick: () => fix ? useFix(m.name) : build(m) }, fix ? 'Fix this one' : 'Build this guide'), m.url ? h('a', { href: m.url, target: '_blank', rel: 'noopener' }, 'Product page') : '', m.manual ? h('a', { href: m.manual, target: '_blank', rel: 'noopener' }, fix ? 'Manual' : 'Instructions') : ''))),
+        h('li', {}, h('b', {}, L.length ? 'Not quite right?' : 'Try one more photo'), h('span', {}, ph.next || 'A clear, close photo of the label or model number works best.'), h('div', { className: 'snap acts' }, more('p-cam', 'Take another photo', 1), more('p-pic', 'Choose a photo')), fix && L[0]?.sure !== 'exact' ? h('div', { className: 'acts' }, h('button', { type: 'button', onclick: () => useFix(q || '') }, 'Carry on without the exact model')) : ''));
+      for (const s of ['p-cam', 'p-pic']) camera(s, ph.k, ph.shots); return;
+    }
+    const ex = (u, t) => u ? h('a', { href: u, target: '_blank', rel: 'noopener' }, t) : '';
     $('matches').replaceChildren(...(L.length ? L : [{ name: q, detail: 'No exact match was found. The guide will be based on how this kind of thing usually goes together.' }]).map(m => h('li', {}, h('b', {}, m.name), h('span', {}, m.detail || ''), h('div', { className: 'acts' }, h('button', { type: 'button', className: 'go', onclick: () => build(m) }, 'Build this guide'), ex(m.url, 'Product page'), ex(m.manual, 'Instructions')))), h('li', {}, h('b', {}, 'Got the booklet?'), h('span', {}, 'A photo or PDF of the instructions gives a more exact guide than searching.'), h('div', { className: 'acts' }, h('button', { type: 'button', onclick: () => { home(); $('b-up').click(); } }, 'Add the instructions'))));
   }
-  $('p-back').onclick = () => { home(); $('product').focus(); };
+  $('p-back').onclick = () => { const k = $('p-back').dataset.k || 'b'; home(); tab(k === 'x' ? 'fix' : 'build'); $(FIELD[k]).focus(); };
   $('f-task').onsubmit = e => { e.preventDefault(); const q = $('job').value.trim(); if (!q && !files.t.length) return fail(Error('Say what needs doing, in your own words.')); const who = document.querySelector('[name=who]:checked').value;
     attempt(async () => { const g = await run('Working it out', o => AI.task(q || 'See the attached picture.', who, { ...o, files: files.t })); if (g) { files.t = []; drawFiles('t'); if (who === 'older') setEasy(true); finish(g); } }); };
   $('f-fix').onsubmit = e => { e.preventDefault(); const d = $('device').value.trim(), p = $('problem').value.trim(); if (!d && !p && !files.x.length) return fail(Error('Put what is not working, even if it is just “printer” or “phone”.')); const F = files.x;
@@ -142,7 +162,7 @@
     if (dict) { dict.onPartial(({ text }) => put(text)); dict.onFinal(({ text }) => { put(text); if (on) base = $(on.dataset.for).value; }); dict.onState(({ state }) => { if (state === 'idle') stop(); }); }
     for (const b of document.querySelectorAll('.mic')) { b.hidden = false; b.onclick = () => { if (on) { dict ? dict.stop() : rec.stop(); return; } on = b; base = $(b.dataset.for).value; b.classList.add('on'); if (dict) return dict.start().catch(() => stop()); rec = new SR(); rec.lang = 'en-GB'; rec.interimResults = true; rec.onresult = e => put([...e.results].map(r => r[0].transcript).join(' ')); rec.onend = rec.onerror = stop; try { rec.start(); } catch { stop(); } }; }
   }
-  function ready() { $('noai').hidden = AI.ready; $('noai').textContent = inClaude ? 'Claude is not available here right now. The ready-made guides below still work.' : 'New guides are made by Claude, which needs connecting once in Settings. The ready-made guides below work straight away.'; $('stuck').hidden = !AI.ready || step >= (cur?.g.steps.length ?? 1e9); }
+  function ready() { for (const k in FIELD) $(k + '-snap').hidden = $(k + '-snap-hint').hidden = AI.ready && !AI.canSee; $('noai').hidden = AI.ready; $('noai').textContent = inClaude ? 'Claude is not available here right now. The ready-made guides below still work.' : 'New guides are made by Claude, which needs connecting once in Settings. The ready-made guides below work straight away.'; $('stuck').hidden = !AI.ready || step >= (cur?.g.steps.length ?? 1e9); }
 
   setEasy(easy, true); tab('build');
   try { viewer = new SM.Viewer(); } catch { $('start').replaceChildren(h('p', { className: 'panel' }, 'This browser cannot show 3D pictures. Try an up-to-date Safari, Chrome or Edge.')); return; }

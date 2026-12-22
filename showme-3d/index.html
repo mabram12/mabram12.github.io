@@ -32,6 +32,8 @@
     <form id="f-build" role="tabpanel" aria-labelledby="t-build">
       <label for="product">What are you putting together?</label>
       <div class="row"><input id="product" autocomplete="off" placeholder="IKEA KALLAX shelf, or the number on the box"><button class="mic" type="button" data-for="product" hidden aria-label="Speak instead of typing"></button></div>
+      <div class="snap" id="b-snap"><label class="cam" for="b-cam">Take a photo of it<input id="b-cam" type="file" accept="image/*" capture="environment"></label><label for="b-pic">Choose a photo<input id="b-pic" type="file" accept="image/*" multiple></label></div>
+      <p class="hint" id="b-snap-hint">Not sure what it is called? Photograph the item, its label or the box, and it will look for the exact model.</p>
       <div id="b-files" class="files"></div>
       <label class="drop" for="b-up"><b>Add the instructions</b><span>Photos or a PDF give the most accurate guide</span><input id="b-up" type="file" accept="image/*,application/pdf" multiple></label>
       <button class="go" id="b-go">Find my product</button>
@@ -47,7 +49,8 @@
     <form id="f-fix" role="tabpanel" aria-labelledby="t-fix" hidden>
       <label for="device">What is not working?</label>
       <div class="row"><input id="device" autocomplete="off" placeholder="HP DeskJet 2720 printer"><button class="mic" type="button" data-for="device" hidden aria-label="Speak instead of typing"></button></div>
-      <p class="hint">Not sure of the model? Just put “printer”. You will be shown where to find it.</p>
+      <div class="snap" id="x-snap"><label class="cam" for="x-cam">Take a photo of it<input id="x-cam" type="file" accept="image/*" capture="environment"></label><label for="x-pic">Choose a photo<input id="x-pic" type="file" accept="image/*" multiple></label></div>
+      <p class="hint" id="x-snap-hint">Photograph the whole thing, or the sticker with the model number. No photo? Just put “printer” and you will be shown where to look.</p>
       <label for="problem">What is it doing?</label>
       <div class="row"><textarea id="problem" rows="2" placeholder="Leave this empty if you do not know"></textarea><button class="mic" type="button" data-for="problem" hidden aria-label="Speak instead of typing"></button></div>
       <fieldset><legend>How do you want help?</legend><label><input type="radio" name="how" id="how-live" value="live" checked><span>Ask me questions now</span></label><label><input type="radio" name="how" id="how-send" value="send"><span>Make a guide to send someone</span></label></fieldset>
@@ -68,7 +71,7 @@
     <div class="acts"><button id="b-open" type="button" class="go" hidden>Open it now</button><button id="b-stop" type="button">Stop</button></div></div>
 </main>
 
-<main id="pick" hidden><div class="work"><h1>Is it one of these?</h1><ul id="matches"></ul><div class="acts"><button id="p-back" type="button">Search again</button></div></div></main>
+<main id="pick" hidden><div class="work"><h1 id="p-title">Is it one of these?</h1><div id="p-seen" hidden></div><ul id="matches"></ul><div class="acts"><button id="p-back" type="button">Search again</button></div></div></main>
 
 <main id="guide" class="split" hidden>
   <section class="stage" id="stage" aria-label="3D picture of this step">
